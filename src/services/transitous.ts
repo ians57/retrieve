@@ -29,7 +29,7 @@ function signature(itinerary: TransitItinerary): string {
 
 /**
  * Plan a public transport journey from the landing spot to the car.
- * Returns up to four useful itineraries, sorted by departure time.
+ * Returns up to four useful itineraries, sorted by arrival time, then departure time.
  */
 export async function planTransit(from: Place, to: Place, departAt: Date): Promise<TransitItinerary[]> {
   const params = new URLSearchParams({
@@ -104,6 +104,11 @@ export async function planTransit(from: Place, to: Place, departAt: Date): Promi
     return true;
   });
 
-  unique.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  // Sort by arrival at the car first, so a quicker journey is not pushed down the list.
+  unique.sort((a, b) => {
+    const arrival = Date.parse(a.endTime) - Date.parse(b.endTime);
+    if (arrival !== 0) return arrival;
+    return Date.parse(a.startTime) - Date.parse(b.startTime);
+  });
   return unique.slice(0, 4);
 }
