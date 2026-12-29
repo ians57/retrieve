@@ -39,6 +39,10 @@ export async function planTransit(from: Place, to: Place, departAt: Date): Promi
     arriveBy: 'false',
     transitModes: TRANSIT_MODES,
     maxTransfers: '3',
+    // Rural landing spots can be up to an hour on foot from the nearest stop.
+    // The API default is 15 minutes, which hides whole journeys such as trains.
+    maxPreTransitTime: '3600',
+    maxPostTransitTime: '3600',
     numItineraries: '4',
     detailedTransfers: 'false',
     language: 'en',
