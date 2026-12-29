@@ -389,11 +389,13 @@ export function Results({
     );
   }
 
-  const selectedOption = result.options.find((option) => option.id === selectedId) ?? result.options[0];
+  const selectedOption = result.options.find((option) => option.id === selectedId) ?? null;
+  // The report still needs a route when every card is collapsed.
+  const reportOption = selectedOption ?? result.options[0];
   const notices = serviceNotices(result);
   const report = buildRouteReport({
     result,
-    option: selectedOption,
+    option: reportOption,
     landing,
     car,
     currency,
@@ -417,7 +419,7 @@ export function Results({
             target="_blank"
             rel="noopener noreferrer"
             title="Open a GitHub issue with the selected route details"
-            aria-label={`Report the selected route (${selectedOption.title}) on GitHub, opens in a new tab`}
+            aria-label={`Report the selected route (${reportOption.title}) on GitHub, opens in a new tab`}
           >
             <Flag size={13} aria-hidden="true" /> Report route
           </a>
@@ -429,7 +431,7 @@ export function Results({
           <OptionCard
             key={option.id}
             option={option}
-            selected={option.id === selectedOption.id}
+            selected={option.id === selectedOption?.id}
             requestedAt={result.requestedAt}
             landing={landing}
             car={car}
