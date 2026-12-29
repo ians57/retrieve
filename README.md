@@ -69,6 +69,8 @@ This is a front end only. The browser calls public, key-free services directly:
 | Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested and shown, sorted by arrival time. A 3-change journey is shown when it is quicker. |
 | Map tiles | [OpenStreetMap](https://www.openstreetmap.org/) | Please follow the tile usage policy for any real traffic. |
 
+A bus leg in the UK or Ireland shows **Track on bustimes.org**. It opens a [bustimes.org](https://bustimes.org/) search for the bus number and operator in a new tab. The link is hidden for buses outside the UK and Ireland.
+
 No API keys are needed.
 
 ## Transitous policy and open-source setup
@@ -111,6 +113,7 @@ The fare range is deliberately broad. It is calculated from driving distance and
 - Requests to Photon, OSRM, Transitous and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.
 - The installed app caches its own app shell files on your device. It does not cache your searches or journeys.
 - **Report route** puts the trip places, coordinates and selected option into the GitHub issue link. GitHub receives them when you open the link. Remove anything private before submitting.
+- **Track on bustimes.org** opens a search with the bus number and operator. bustimes.org receives the request when you tap the link.
 
 ## Limits
 
