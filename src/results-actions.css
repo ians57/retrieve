@@ -133,6 +133,108 @@
   background: #b4470d;
 }
 
+/* Place the landing and car pins by clicking on the map. */
+.placeholder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-pick-tools {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 710;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+}
+
+.map-pick-tools.is-active {
+  padding: 8px 10px;
+  border: 1px solid rgba(18, 40, 38, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px -18px rgba(18, 40, 38, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.map-pick-button,
+.map-pick-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 1px solid rgba(18, 40, 38, 0.2);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -14px rgba(18, 40, 38, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.map-pick-button:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.map-pick-button:focus-visible,
+.map-pick-cancel:focus-visible {
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.map-pick-hint {
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.map-pick-cancel {
+  flex: none;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.map-pick-cancel:hover {
+  border-color: #0b1c1a;
+  background: #0b1c1a;
+}
+
+.map-canvas.is-picking,
+.map-canvas.is-picking .leaflet-interactive {
+  cursor: crosshair;
+}
+
+@media (max-width: 599px) {
+  .map-pick-tools {
+    top: 10px;
+    right: 10px;
+    max-width: calc(100% - 20px);
+  }
+
+  .map-pick-button,
+  .map-pick-cancel {
+    padding: 6px 9px;
+    font-size: 0.7rem;
+  }
+
+  .map-pick-hint {
+    font-size: 0.7rem;
+  }
+}
+
 /* Link on each UK and Ireland bus leg to a bustimes.org search. */
 .timeline-bustimes {
   display: inline-flex;

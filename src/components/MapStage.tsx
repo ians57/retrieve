@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { ArrowRight, BusFront, Car, CarTaxiFront, Footprints } from 'lucide-react';
+import { ArrowRight, BusFront, Car, CarTaxiFront, Footprints, MapPin } from 'lucide-react';
 import type { Place, TravelOption } from '../types';
 import { formatDuration, waitNote } from '../lib/format';
 import { WingIcon } from './WingIcon';
+import '../results-actions.css';
 
 type MapStageProps = {
   landing: Place | null;
@@ -11,6 +12,7 @@ type MapStageProps = {
   pickup: Place | null;
   option: TravelOption | null;
   onTryExample: () => void;
+  onMapPick: (kind: 'landing' | 'car', lat: number, lon: number) => Promise<void> | void;
 };
 
 const WING_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="24" height="24" fill="none" aria-hidden="true"><path d="M3.5 18.5C8.5 5.5 31.5 5.5 36.5 18.5L29.5 20.8C26.5 13.5 13.5 13.5 10.5 20.8L3.5 18.5Z" fill="#fffaf2"/><path d="M10.5 20.8 20 29.2M29.5 20.8 20 29.2M15.5 19.4 20 29.2M24.5 19.4 20 29.2" stroke="#122826" stroke-width="1.5" stroke-linecap="round"/><circle cx="20" cy="31.4" r="2.7" fill="#122826"/></svg>`;
@@ -30,7 +32,7 @@ function markerIcon(kind: 'landing' | 'car' | 'pickup'): L.DivIcon {
   });
 }
 
-function Placeholder({ onTryExample }: { onTryExample: () => void }) {
+function Placeholder({ onTryExample, onPickOnMap }: { onTryExample: () => void; onPickOnMap: () => void }) {
   return (
     <div className="map-frame map-frame--placeholder">
       <div className="map-placeholder">
@@ -87,10 +89,16 @@ function Placeholder({ onTryExample }: { onTryExample: () => void }) {
             Set where you landed and where your car is. Taxi, train, bus and walking options will appear here
             on the map.
           </p>
-          <button type="button" className="example-button" onClick={onTryExample}>
-            Try the Peak District example
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          <div className="placeholder-actions">
+            <button type="button" className="example-button" onClick={onTryExample}>
+              Try the Peak District example
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+            <button type="button" className="example-button" onClick={onPickOnMap}>
+              <MapPin size={15} aria-hidden="true" />
+              Place pins on the map
+            </button>
+          </div>
         </div>
 
         <span className="placeholder-credit">Map data © OpenStreetMap contributors</span>
@@ -103,7 +111,7 @@ function captionFor(
   option: TravelOption | null,
   landing: Place | null,
   car: Place | null,
-): { kicker: string; title: string; meta: string } {
+): { kicker: string; title: string; meta: string } | null {
   if (option) {
     const wait = option.kind === 'transit' ? waitNote(option.waitSec) : null;
     return {
@@ -118,19 +126,30 @@ function captionFor(
   if (landing) {
     return { kicker: 'Your retrieve', title: 'Landing pinned', meta: 'Add where your car is' };
   }
-  return { kicker: 'Your retrieve', title: 'Car pinned', meta: 'Add where you landed' };
+  if (car) {
+    return { kicker: 'Your retrieve', title: 'Car pinned', meta: 'Add where you landed' };
+  }
+  return null;
 }
 
-export function MapStage({ landing, car, pickup, option, onTryExample }: MapStageProps) {
+export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick }: MapStageProps) {
   const mapElRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const [ready, setReady] = useState(false);
-  const hasAnyPosition = Boolean(landing || car);
+  const [pickMode, setPickMode] = useState<'landing' | 'car' | null>(null);
+  const pickModeRef = useRef<'landing' | 'car' | null>(null);
+  const onMapPickRef = useRef(onMapPick);
+  onMapPickRef.current = onMapPick;
+  const mapVisible = Boolean(landing || car) || pickMode !== null;
 
   useEffect(() => {
-    if (!hasAnyPosition) return;
+    pickModeRef.current = pickMode;
+  }, [pickMode]);
+
+  useEffect(() => {
+    if (!mapVisible) return;
     const container = mapElRef.current;
     if (!container) return;
 
@@ -152,6 +171,16 @@ export function MapStage({ landing, car, pickup, option, onTryExample }: MapStag
     routeLayerRef.current = L.layerGroup().addTo(map);
     leafletMapRef.current = map;
 
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      const mode = pickModeRef.current;
+      if (!mode) return;
+      // Ignore more clicks until the pin is set.
+      pickModeRef.current = null;
+      Promise.resolve(onMapPickRef.current(mode, event.latlng.lat, event.latlng.lng)).finally(() => {
+        setPickMode((current) => (current === mode ? null : current));
+      });
+    });
+
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(container);
     setReady(true);
@@ -164,7 +193,7 @@ export function MapStage({ landing, car, pickup, option, onTryExample }: MapStag
       routeLayerRef.current = null;
       setReady(false);
     };
-  }, [hasAnyPosition]);
+  }, [mapVisible]);
 
   useEffect(() => {
     const map = leafletMapRef.current;
@@ -181,8 +210,15 @@ export function MapStage({ landing, car, pickup, option, onTryExample }: MapStag
       const marker = L.marker([place.lat, place.lon], {
         icon: markerIcon(kind),
         keyboard: false,
+        draggable: kind !== 'pickup',
         zIndexOffset: kind === 'landing' ? 1000 : kind === 'car' ? 900 : 800,
       });
+      if (kind !== 'pickup') {
+        marker.on('dragend', () => {
+          const position = marker.getLatLng();
+          void onMapPickRef.current(kind, position.lat, position.lng);
+        });
+      }
       marker.addTo(markerLayer);
       boundsPoints.push(L.latLng(place.lat, place.lon));
     };
@@ -232,8 +268,8 @@ export function MapStage({ landing, car, pickup, option, onTryExample }: MapStag
     }
   }, [landing, car, pickup, option, ready]);
 
-  if (!hasAnyPosition) {
-    return <Placeholder onTryExample={onTryExample} />;
+  if (!mapVisible) {
+    return <Placeholder onTryExample={onTryExample} onPickOnMap={() => setPickMode('landing')} />;
   }
 
   const caption = captionFor(option, landing, car);
@@ -242,16 +278,44 @@ export function MapStage({ landing, car, pickup, option, onTryExample }: MapStag
     <div className="map-frame">
       <div
         ref={mapElRef}
-        className="map-canvas"
+        className={`map-canvas${pickMode ? ' is-picking' : ''}`}
         role="region"
         aria-label="Map of your landing spot, your car and the selected route"
       />
 
-      <div className="map-caption">
-        <span className="map-caption-kicker">{caption.kicker}</span>
-        <span className="map-caption-title">{caption.title}</span>
-        <span className="map-caption-meta">{caption.meta}</span>
+      <div
+        className={`map-pick-tools${pickMode ? ' is-active' : ''}`}
+        role="group"
+        aria-label="Set positions on the map"
+      >
+        {pickMode ? (
+          <>
+            <span className="map-pick-hint" role="status">
+              Click the map to set {pickMode === 'landing' ? 'your landing spot' : 'your car'}.
+            </span>
+            <button type="button" className="map-pick-cancel" onClick={() => setPickMode(null)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="map-pick-button" onClick={() => setPickMode('landing')}>
+              <MapPin size={13} aria-hidden="true" /> Set landing
+            </button>
+            <button type="button" className="map-pick-button" onClick={() => setPickMode('car')}>
+              <MapPin size={13} aria-hidden="true" /> Set car
+            </button>
+          </>
+        )}
       </div>
+
+      {caption ? (
+        <div className="map-caption">
+          <span className="map-caption-kicker">{caption.kicker}</span>
+          <span className="map-caption-title">{caption.title}</span>
+          <span className="map-caption-meta">{caption.meta}</span>
+        </div>
+      ) : null}
 
       {option ? (
         <div className="map-legend" aria-hidden="true">
