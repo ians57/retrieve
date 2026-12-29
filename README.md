@@ -66,7 +66,7 @@ This is a front end only. The browser calls public, key-free services directly:
 | Place search and GPS reverse geocoding | [Photon](https://photon.komoot.io/) | Search runs after you stop typing, not on every key press. |
 | Driving routes (taxi) | [OSRM demo server](https://router.project-osrm.org/) | Requests are queued to at most one per second. |
 | Walking routes | [OSRM / FOSSGIS](https://routing.openstreetmap.de/) | Foot profile. |
-| Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested, filtered to the most useful three. |
+| Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested and shown. A 3-change journey is shown when it is quicker. |
 | Map tiles | [OpenStreetMap](https://www.openstreetmap.org/) | Please follow the tile usage policy for any real traffic. |
 
 No API keys are needed.
@@ -100,7 +100,7 @@ The app is hosted with Freebuff Sites at https://retrieve-rlxynw.freebuff.site.
 
 ## Taxi fare guide
 
-The fare range is deliberately broad. It is calculated from driving distance and time using a simple per-currency model. It is not a quote. Licensed fares vary by council and time of day, and the model excludes tolls, waiting time and extra charges. Currency can be changed on the taxi card and is remembered.
+The fare range is deliberately broad. It is calculated from driving distance and time using a simple per-currency model. It is not a quote. Licensed fares vary by council, time of day, and the model excludes tolls, waiting time and extra charges. Currency can be changed on the taxi card and is remembered.
 
 ## Privacy
 
