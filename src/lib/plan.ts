@@ -6,7 +6,7 @@ import type {
   TransitLeg,
   TravelOption,
 } from '../types';
-import { formatDistance, formatDuration } from './format';
+import { formatDistance, formatDuration, isSameLocalDay } from './format';
 import { decodePolyline } from './polyline';
 
 type ModeGroup = 'rail' | 'bus' | 'coach' | 'tram' | 'metro' | 'ferry' | 'other';
@@ -289,18 +289,29 @@ export function buildOptions({ requestedAt, transit, drive, foot }: BuildOptions
   const taxi = drive ? buildTaxiOption(drive) : null;
   const walk = foot ? buildWalkOption(foot) : null;
 
-  // Prefer public transport when it gets you back within a reasonable time of a taxi.
-  const transitWithinReach = transitOptions.find((option) => {
-    if (!taxi) return true;
-    const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
-    return option.effectiveDurationSec <= limit;
-  });
+  const hasSameDayTransit = transitOptions.some(
+    (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
+  );
+
+  // If every bus and train option arrives on a later day, prefer a taxi when the
+  // drive is relatively close instead of sending the pilot back the next day.
+  const closeTaxiForOvernight =
+    taxi && transitOptions.length > 0 && !hasSameDayTransit && taxi.durationSec <= 3 * 60 * 60 ? taxi : null;
+
+  // Otherwise prefer public transport when it gets you back within a reasonable time of a taxi.
+  const transitWithinReach = closeTaxiForOvernight
+    ? undefined
+    : transitOptions.find((option) => {
+        if (!taxi) return true;
+        const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
+        return option.effectiveDurationSec <= limit;
+      });
 
   const fallback = [taxi, walk]
     .filter((option): option is TravelOption => option !== null)
     .sort((a, b) => a.durationSec - b.durationSec)[0];
 
-  const pick = transitWithinReach ?? fallback ?? transitOptions[0] ?? null;
+  const pick = closeTaxiForOvernight ?? transitWithinReach ?? fallback ?? transitOptions[0] ?? null;
   const pickId = pick?.id ?? null;
 
   const pool: TravelOption[] = [

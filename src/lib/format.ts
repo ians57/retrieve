@@ -11,6 +11,14 @@ export function formatClock(value: string | number | Date): string {
   return CLOCK_FORMAT.format(new Date(value));
 }
 
+/** True when two times fall on the same calendar day in the pilot's time zone. */
+export function isSameLocalDay(first: string | number | Date, second: string | number | Date): boolean {
+  const a = new Date(first);
+  const b = new Date(second);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return true;
+  return a.toDateString() === b.toDateString();
+}
+
 export function formatDuration(seconds: number): string {
   const totalMinutes = Math.max(1, Math.round(seconds / 60));
   const hours = Math.floor(totalMinutes / 60);
