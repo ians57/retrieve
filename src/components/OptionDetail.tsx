@@ -224,17 +224,23 @@ function TransitDetail({
   option,
   landing,
   car,
+  currency,
   onViewMap,
 }: {
   option: TravelOption;
   landing: Place;
   car: Place;
+  currency: Currency;
   onViewMap: () => void;
 }) {
   if (!option.itinerary) return null;
   const transitLegs = option.itinerary.legs.filter((leg) => leg.mode !== 'WALK');
   const hasLive = transitLegs.some((leg) => leg.realTime);
   const destination = option.pickup ?? car;
+  const taxiTail = option.taxiTail;
+  const taxiFare = taxiTail
+    ? estimateTaxiFare(taxiTail.drive.distance, taxiTail.drive.duration, currency)
+    : null;
 
   return (
     <div className="option-detail">
@@ -256,6 +262,28 @@ function TransitDetail({
       ) : null}
 
       <TransitTimeline itinerary={option.itinerary} pickup={option.pickup} />
+
+      {taxiTail && taxiFare ? (
+        <div className="taxi-tail-box">
+          <CarTaxiFront size={18} aria-hidden="true" />
+          <div>
+            <strong>Taxi from {taxiTail.station.name} to your car</strong>
+            <p>
+              {formatDistance(taxiTail.drive.distance)} · about {formatDuration(taxiTail.drive.duration)} · guide fare{' '}
+              {formatMoney(taxiFare.min, currency)}–{formatMoney(taxiFare.max, currency)}
+            </p>
+            <a
+              className="taxi-tail-link"
+              href={googleTaxiSearchUrl(taxiTail.station)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Find a taxi nearby
+              <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      ) : null}
 
       <div className="detail-actions">
         <a
@@ -435,7 +463,15 @@ function WalkDetail({ option, landing, car, onViewMap }: OptionDetailProps) {
 
 export function OptionDetail(props: OptionDetailProps) {
   if (props.option.kind === 'transit') {
-    return <TransitDetail option={props.option} landing={props.landing} car={props.car} onViewMap={props.onViewMap} />;
+    return (
+      <TransitDetail
+        option={props.option}
+        landing={props.landing}
+        car={props.car}
+        currency={props.currency}
+        onViewMap={props.onViewMap}
+      />
+    );
   }
   if (props.option.kind === 'taxi') {
     return <TaxiDetail {...props} />;
