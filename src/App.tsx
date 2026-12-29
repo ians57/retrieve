@@ -238,6 +238,10 @@ export default function App() {
     void executePlan(landing, car, requestedAt);
   };
 
+  const handleSelect = useCallback((id: string) => {
+    setSelectedId((previous) => (previous === id ? null : id));
+  }, []);
+
   const handleTryExample = () => {
     const requestedAt = new Date();
     setLanding(EXAMPLE_LANDING);
@@ -348,7 +352,7 @@ export default function App() {
                   car={car}
                   selectedId={selectedId}
                   currency={currency}
-                  onSelect={setSelectedId}
+                  onSelect={handleSelect}
                   onRetry={handleSubmit}
                   onViewMap={scrollToMap}
                   onCurrencyChange={setCurrency}
