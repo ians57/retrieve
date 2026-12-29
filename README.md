@@ -118,3 +118,7 @@ The fare range is deliberately broad. It is calculated from driving distance and
 - Taxi booking and live taxi availability are not included. The taxi card links to a nearby taxi search in Google Maps and shows your landing coordinates to read to a driver.
 - Turn-by-turn navigation is not built in. The walking and transit cards link to Google Maps as an optional handoff.
 - This is a planning aid, not an emergency or navigation service. Check times and access rules before setting off.
+
+## Tech
+
+React, TypeScript, Vite, Leaflet, Lucide icons, Bricolage Grotesque and DM Sans, all bundled locally. The installable app shell uses a web app manifest and a small generated service worker.
