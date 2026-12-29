@@ -9,12 +9,14 @@ import {
   Flag,
   Footprints,
   Info,
+  LoaderCircle,
   RefreshCw,
+  Search,
   Ship,
   TrainFront,
   TramFront,
 } from 'lucide-react';
-import type { Currency, Place, PlanResult, TravelOption } from '../types';
+import type { Currency, MoreRoutesState, Place, PlanResult, TravelOption } from '../types';
 import { formatClock, formatDistance, formatDuration, formatMoney, isSameLocalDay, pluralize, waitNote } from '../lib/format';
 import { estimateTaxiFare, getShortLineCode, modeNoun, transitGroup } from '../lib/plan';
 import { buildRouteReport } from '../lib/report';
@@ -34,6 +36,10 @@ type ResultsProps = {
   onRetry: () => void;
   onViewMap: () => void;
   onCurrencyChange: (currency: Currency) => void;
+  moreState: MoreRoutesState;
+  moreError: string | null;
+  moreAdded: number;
+  onMoreRoutes: () => void;
 };
 
 type NoteTone = 'plain' | 'live' | 'warn' | 'pickup' | 'taxi';
@@ -363,6 +369,10 @@ export function Results({
   onRetry,
   onViewMap,
   onCurrencyChange,
+  moreState,
+  moreError,
+  moreAdded,
+  onMoreRoutes,
 }: ResultsProps) {
   if (status === 'loading') return <LoadingResults />;
 
@@ -477,6 +487,36 @@ export function Results({
             onCurrencyChange={onCurrencyChange}
           />
         ))}
+      </div>
+
+      <div className="more-routes">
+        <button
+          type="button"
+          className="more-routes-button"
+          onClick={onMoreRoutes}
+          disabled={moreState === 'loading'}
+          aria-busy={moreState === 'loading'}
+        >
+          {moreState === 'loading' ? (
+            <LoaderCircle size={16} className="spin" aria-hidden="true" />
+          ) : (
+            <Search size={15} aria-hidden="true" />
+          )}
+          {moreState === 'loading' ? 'Looking for more routes…' : 'More routes'}
+        </button>
+        <p className="more-routes-hint" role="status">
+          {moreState === 'loading'
+            ? 'Checking slower journeys, more changes, and departures 30 minutes later.'
+            : moreState === 'done'
+              ? moreAdded > 0
+                ? `Added ${pluralize(moreAdded, 'more route')}. Press More routes again to check 30 minutes later.`
+                : 'No new routes found. Press More routes again to check 30 minutes later.'
+              : moreState === 'empty'
+                ? 'No more routes found. Try a different departure time.'
+                : moreState === 'error'
+                  ? (moreError ?? 'More routes could not be checked just now.')
+                  : 'Find slower journeys with more changes, and a departure 30 minutes later.'}
+        </p>
       </div>
 
       {notices.length > 0 ? (
