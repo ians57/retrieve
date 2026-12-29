@@ -14,6 +14,7 @@ import { buildOptions, findTaxiStationCandidates } from './lib/plan';
 import type { TaxiTail } from './lib/plan';
 import { fetchDrivingRoute, fetchRoadRoutes } from './services/osrm';
 import type { RoadRoutesResult } from './services/osrm';
+import { reverseGeocode } from './services/photon';
 import { planTransit } from './services/transitous';
 
 type Status = 'idle' | 'loading' | 'done' | 'error';
@@ -265,6 +266,19 @@ export default function App() {
     clearPlan();
   };
 
+  const handleMapPick = useCallback(
+    async (kind: 'landing' | 'car', lat: number, lon: number) => {
+      const place = await reverseGeocode(lat, lon);
+      if (kind === 'landing') {
+        setLanding(place);
+      } else {
+        setCar(place);
+      }
+      clearPlan();
+    },
+    [clearPlan],
+  );
+
   const handleDepartureModeChange = (mode: DepartureMode) => {
     if (mode === 'later') {
       const current = new Date(departureTime);
@@ -457,7 +471,14 @@ export default function App() {
         </div>
 
         <section className="map-panel" ref={mapPanelRef} aria-label="Journey map">
-          <MapStage landing={landing} car={car} pickup={pickup} option={selectedOption} onTryExample={handleTryExample} />
+          <MapStage
+            landing={landing}
+            car={car}
+            pickup={pickup}
+            option={selectedOption}
+            onTryExample={handleTryExample}
+            onMapPick={handleMapPick}
+          />
         </section>
       </div>
 
