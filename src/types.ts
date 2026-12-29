@@ -127,3 +127,5 @@ export type PlanResult = {
 };
 
 export type Currency = 'GBP' | 'EUR' | 'USD' | 'CAD' | 'AUD' | 'NZD' | 'CHF';
+
+export type MoreRoutesState = 'idle' | 'loading' | 'done' | 'empty' | 'error';
