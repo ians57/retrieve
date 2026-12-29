@@ -34,8 +34,11 @@ export type RoadRoute = {
 
 export type TransitPlace = {
   name: string;
+  stopId?: string | null;
+  stopCode?: string | null;
   lat: number;
   lon: number;
+  tz?: string | null;
   track?: string | null;
   scheduledTrack?: string | null;
   departure?: string;
