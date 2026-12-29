@@ -41,6 +41,10 @@ Use **Report route** at the top of the results. It opens a GitHub issue for the 
 
 The issue template is `.github/ISSUE_TEMPLATE/route-report.md`. Testers need a GitHub account to submit. Remove private places and details before submitting.
 
+## Test on the map
+
+For testing, you can set the landing and car points by hand. On the map, press **Set landing** or **Set car**, then click the map. Drag a pin to move it. From the empty map screen, press **Place pins on the map** to start. The app uses the nearest place name for the point. A car set this way is saved like any other car.
+
 ## Run it
 
 ```bash
