@@ -75,7 +75,9 @@ A bus leg in the UK or Ireland shows **Track on bustimes.org**. It opens a [bust
 
 When a bus or train route has a long wait at a station, the app also shows a **train + taxi** option from that station to your car. If this route gets you back the same day, it can become the pick.
 
-When no bus or train option reaches your car on the same day, the app picks a same-day route to your pickup point if one exists. Otherwise, it picks a taxi instead if the drive is three hours or less.
+Options are listed in this order: same-day routes back to your car, a taxi, other return options such as a pickup point or walk, then next-day routes.
+
+When no bus or train option reaches your car on the same day, the app tries a train + taxi, then a taxi, then a same-day route to your pickup point.
 
 No API keys are needed.
 
