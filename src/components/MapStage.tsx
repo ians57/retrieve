@@ -140,9 +140,19 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
   const [ready, setReady] = useState(false);
   const [pickMode, setPickMode] = useState<'landing' | 'car' | null>(null);
   const pickModeRef = useRef<'landing' | 'car' | null>(null);
+  const landingRef = useRef<Place | null>(landing);
+  const carRef = useRef<Place | null>(car);
   const onMapPickRef = useRef(onMapPick);
   onMapPickRef.current = onMapPick;
   const mapVisible = Boolean(landing || car) || pickMode !== null;
+
+  useEffect(() => {
+    landingRef.current = landing;
+  }, [landing]);
+
+  useEffect(() => {
+    carRef.current = car;
+  }, [car]);
 
   useEffect(() => {
     pickModeRef.current = pickMode;
@@ -172,8 +182,13 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
     leafletMapRef.current = map;
 
     map.on('click', (event: L.LeafletMouseEvent) => {
-      const mode = pickModeRef.current;
-      if (!mode) return;
+      let mode = pickModeRef.current;
+      // Allow a tap on the map to set the first missing location without a separate toggle.
+      if (!mode) {
+        if (!landingRef.current) mode = 'landing';
+        else if (!carRef.current) mode = 'car';
+        else return;
+      }
       // Ignore more clicks until the pin is set.
       pickModeRef.current = null;
       Promise.resolve(onMapPickRef.current(mode, event.latlng.lat, event.latlng.lng)).finally(() => {
