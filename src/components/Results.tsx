@@ -1,0 +1,409 @@
+import type { CSSProperties } from 'react';
+import {
+  BusFront,
+  CarTaxiFront,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Footprints,
+  Info,
+  RefreshCw,
+  Ship,
+  TrainFront,
+  TramFront,
+} from 'lucide-react';
+import type { Currency, Place, PlanResult, TravelOption } from '../types';
+import { formatClock, formatDistance, formatDuration, formatMoney, pluralize, waitNote } from '../lib/format';
+import { estimateTaxiFare, transitGroup } from '../lib/plan';
+import { OptionDetail } from './OptionDetail';
+
+type ResultsStatus = 'loading' | 'done' | 'error';
+
+type ResultsProps = {
+  status: ResultsStatus;
+  result: PlanResult | null;
+  error: string | null;
+  landing: Place;
+  car: Place;
+  selectedId: string | null;
+  currency: Currency;
+  onSelect: (id: string) => void;
+  onRetry: () => void;
+  onViewMap: () => void;
+  onCurrencyChange: (currency: Currency) => void;
+};
+
+type NoteTone = 'plain' | 'live' | 'warn';
+type Note = { text: string; tone: NoteTone };
+
+function transitGroups(option: TravelOption): Set<string> {
+  return new Set(
+    (option.itinerary?.legs ?? [])
+      .filter((leg) => leg.mode !== 'WALK')
+      .map((leg) => transitGroup(leg.mode)),
+  );
+}
+
+function modeTileStyle(option: TravelOption): CSSProperties {
+  if (option.kind === 'taxi') return { background: '#122826', color: '#ffffff' };
+  if (option.kind === 'walk') return { background: '#e4efe8', color: '#2f6653' };
+  const groups = transitGroups(option);
+  if (groups.has('rail') || groups.has('metro')) return { background: '#e8eefb', color: '#2f5bd3' };
+  if (groups.has('tram')) return { background: '#f1e8fa', color: '#6e3aa3' };
+  if (groups.has('ferry')) return { background: '#e3f2f7', color: '#0f6f8f' };
+  return { background: '#fcebdb', color: '#b4470d' };
+}
+
+function ModeIcon({ option }: { option: TravelOption }) {
+  if (option.kind === 'taxi') return <CarTaxiFront size={20} aria-hidden="true" />;
+  if (option.kind === 'walk') return <Footprints size={19} aria-hidden="true" />;
+  const groups = transitGroups(option);
+  if (groups.has('rail') || groups.has('metro')) return <TrainFront size={20} aria-hidden="true" />;
+  if (groups.has('tram')) return <TramFront size={20} aria-hidden="true" />;
+  if (groups.has('ferry')) return <Ship size={20} aria-hidden="true" />;
+  return <BusFront size={20} aria-hidden="true" />;
+}
+
+function optionSub(option: TravelOption, requestedAt: string, currency: Currency): string {
+  if (option.kind === 'taxi') {
+    const fare = estimateTaxiFare(option.distanceMeters ?? 0, option.durationSec, currency);
+    return `Door to door · guide fare ${formatMoney(fare.min, currency)}–${formatMoney(fare.max, currency)}`;
+  }
+  if (option.kind === 'transit' && option.itinerary) {
+    return `Leave ${formatClock(option.itinerary.startTime)} · arrive ${formatClock(option.itinerary.endTime)}`;
+  }
+  const arrival = new Date(Date.parse(requestedAt) + option.durationSec * 1000);
+  const distance = formatDistance(option.distanceMeters);
+  return `Arrive about ${formatClock(arrival)}${distance ? ` · ${distance}` : ''}`;
+}
+
+function optionNotes(option: TravelOption): Note[] {
+  const notes: Note[] = [];
+  if (option.kind === 'transit') {
+    const wait = waitNote(option.waitSec);
+    if (wait) notes.push({ text: wait, tone: 'warn' });
+    const transfers = option.itinerary?.transfers ?? 0;
+    notes.push({ text: transfers === 0 ? 'Direct' : pluralize(transfers, 'change'), tone: 'plain' });
+    const live = option.itinerary?.legs.some((leg) => leg.mode !== 'WALK' && leg.realTime);
+    if (live) notes.push({ text: 'Live times', tone: 'live' });
+  } else if (option.kind === 'walk') {
+    if (option.durationSec > 3 * 3600 || (option.distanceMeters ?? 0) > 20000) {
+      notes.push({ text: 'Long walk', tone: 'warn' });
+    }
+  }
+  return notes;
+}
+
+function pickReason(result: PlanResult): string {
+  const pick = result.options.find((option) => option.id === result.pickId) ?? result.options[0];
+  if (!pick) return '';
+  const hasTaxi = result.options.some((option) => option.kind === 'taxi');
+  const hasTransit = result.options.some((option) => option.kind === 'transit');
+
+  if (pick.kind === 'transit') {
+    return hasTaxi
+      ? 'Our pick balances time and cost. A taxi is faster, but costs more.'
+      : 'Our pick is the best bus or train option for this time.';
+  }
+  if (pick.kind === 'taxi') {
+    if (hasTransit) return 'The next bus or train means a long wait, so a taxi makes more sense here.';
+    if (result.transitStatus === 'error') {
+      return 'Bus and train times could not be loaded, so a taxi is the quickest option shown.';
+    }
+    return 'No bus or train route was found for this time, so a taxi is the quickest way back.';
+  }
+  return 'Walking is your best option for this trip.';
+}
+
+type ServiceNotice = { text: string; tone: 'error' | 'info' };
+
+function serviceNotices(result: PlanResult): ServiceNotice[] {
+  const notices: ServiceNotice[] = [];
+  const pick = result.options.find((option) => option.id === result.pickId) ?? result.options[0];
+
+  if (result.transitError) {
+    notices.push({ text: `Bus and train times could not be loaded: ${result.transitError}`, tone: 'error' });
+  } else if (result.transitStatus === 'empty' && pick?.kind !== 'taxi') {
+    notices.push({ text: 'No bus or train options were found for this time. Try a later departure or take a taxi.', tone: 'info' });
+  }
+  if (result.taxiError) notices.push({ text: `Taxi option unavailable: ${result.taxiError}`, tone: 'error' });
+  if (result.walkError) notices.push({ text: `Walking option unavailable: ${result.walkError}`, tone: 'error' });
+  return notices;
+}
+
+function tagClass(tag: NonNullable<TravelOption['tag']>): string {
+  if (tag === 'Our pick') return 'pick';
+  if (tag === 'Fastest') return 'fastest';
+  return 'cheapest';
+}
+
+type OptionCardProps = {
+  option: TravelOption;
+  selected: boolean;
+  requestedAt: string;
+  landing: Place;
+  car: Place;
+  currency: Currency;
+  onSelect: (id: string) => void;
+  onViewMap: () => void;
+  onCurrencyChange: (currency: Currency) => void;
+};
+
+function OptionCard({
+  option,
+  selected,
+  requestedAt,
+  landing,
+  car,
+  currency,
+  onSelect,
+  onViewMap,
+  onCurrencyChange,
+}: OptionCardProps) {
+  const sub = optionSub(option, requestedAt, currency);
+  const notes = optionNotes(option);
+  const expandLabel = option.kind === 'transit' ? 'Show steps' : option.kind === 'taxi' ? 'Show taxi details' : 'Show route';
+  const ariaLabel = `${option.title}, ${formatDuration(option.durationSec)}, ${sub}${option.tag ? `. ${option.tag}` : ''}. ${
+    selected ? 'Details shown.' : 'Show details.'
+  }`;
+
+  return (
+    <article className={`option${selected ? ' is-selected' : ''}${option.tag === 'Our pick' ? ' is-pick' : ''}`}>
+      <button
+        type="button"
+        className="option-summary"
+        onClick={() => onSelect(option.id)}
+        aria-expanded={selected}
+        aria-label={ariaLabel}
+      >
+        <span className="option-top">
+          <span className="option-mode" style={modeTileStyle(option)}>
+            <ModeIcon option={option} />
+          </span>
+          <span className="option-heading">
+            <span className="option-title-row">
+              <span className="option-title">{option.title}</span>
+              {option.tag ? <span className={`tag tag--${tagClass(option.tag)}`}>{option.tag}</span> : null}
+            </span>
+            <span className="option-sub">{sub}</span>
+          </span>
+          <span className="option-duration">{formatDuration(option.durationSec)}</span>
+        </span>
+
+        <span className="ribbon" aria-hidden="true">
+          {option.segments.map((segment) => (
+            <span
+              key={segment.id}
+              className={`ribbon-seg${segment.dash ? ' ribbon-seg--walk' : ''}`}
+              style={{
+                flexGrow: Math.max(segment.durationSec, 20),
+                ...(segment.dash ? {} : { background: segment.color }),
+              }}
+            />
+          ))}
+        </span>
+
+        <span className="ribbon-legend" aria-hidden="true">
+          {option.segments.map((segment) => (
+            <span key={segment.id} className="legend-item">
+              <span
+                className={`legend-swatch${segment.dash ? ' is-walk' : ''}`}
+                style={
+                  segment.dash
+                    ? { backgroundImage: `repeating-linear-gradient(90deg, ${segment.color} 0 3px, transparent 3px 6px)` }
+                    : { background: segment.color }
+                }
+              />
+              {segment.label}
+            </span>
+          ))}
+        </span>
+
+        {notes.length > 0 ? (
+          <span className="option-notes">
+            {notes.map((note) => (
+              <span
+                key={note.text}
+                className={`note-chip${note.tone === 'live' ? ' note-chip--live' : note.tone === 'warn' ? ' note-chip--warn' : ''}`}
+              >
+                {note.tone === 'live' ? <span className="live-dot" aria-hidden="true" /> : null}
+                {note.text}
+              </span>
+            ))}
+          </span>
+        ) : null}
+
+        {!selected ? (
+          <span className="option-expand">
+            {expandLabel}
+            <ChevronDown size={14} aria-hidden="true" />
+          </span>
+        ) : null}
+      </button>
+
+      {selected ? (
+        <OptionDetail
+          key={option.id}
+          option={option}
+          landing={landing}
+          car={car}
+          currency={currency}
+          onCurrencyChange={onCurrencyChange}
+          onViewMap={onViewMap}
+        />
+      ) : null}
+    </article>
+  );
+}
+
+function LoadingResults() {
+  return (
+    <section className="results" aria-busy="true" role="status">
+      <div className="results-head">
+        <div>
+          <h2>Finding your way back…</h2>
+          <p>Checking taxis, timetables and footpaths.</p>
+        </div>
+      </div>
+      <div className="skeleton-list" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div className="skeleton-card" key={item}>
+            <div className="skeleton-row">
+              <span className="skeleton-block skeleton-icon" />
+              <span className="skeleton-lines">
+                <span className="skeleton-block skeleton-line skeleton-line--title" />
+                <span className="skeleton-block skeleton-line skeleton-line--sub" />
+              </span>
+              <span className="skeleton-block skeleton-line skeleton-line--time" />
+            </div>
+            <span className="skeleton-block skeleton-ribbon" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function Results({
+  status,
+  result,
+  error,
+  landing,
+  car,
+  selectedId,
+  currency,
+  onSelect,
+  onRetry,
+  onViewMap,
+  onCurrencyChange,
+}: ResultsProps) {
+  if (status === 'loading') return <LoadingResults />;
+
+  if (status === 'error') {
+    return (
+      <section className="results" aria-label="Journey options">
+        <div className="message-card message-card--error" role="alert">
+          <span className="message-icon" aria-hidden="true">
+            <CircleAlert size={22} />
+          </span>
+          <div className="message-content">
+            <h2>We couldn’t plan that trip</h2>
+            <p>{error ?? 'Something went wrong while planning. Try again in a moment.'}</p>
+            <button type="button" className="action-button" onClick={onRetry}>
+              <RefreshCw size={15} aria-hidden="true" /> Try again
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (!result) return null;
+
+  if (result.sameSpot) {
+    return (
+      <section className="results" aria-label="Journey options">
+        <div className="message-card">
+          <span className="message-icon message-icon--good" aria-hidden="true">
+            <Check size={22} />
+          </span>
+          <div className="message-content">
+            <h2>You’re already at your car</h2>
+            <p>Your landing spot is right next to where you parked. No retrieve needed.</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (result.options.length === 0) {
+    return (
+      <section className="results" aria-label="Journey options">
+        <div className="message-card message-card--error" role="alert">
+          <span className="message-icon" aria-hidden="true">
+            <CircleAlert size={22} />
+          </span>
+          <div className="message-content">
+            <h2>No way back found</h2>
+            <p>
+              We couldn’t get a taxi, walking or public transport route for this trip. Check your connection,
+              the two places and the time, then try again.
+            </p>
+            <button type="button" className="action-button" onClick={onRetry}>
+              <RefreshCw size={15} aria-hidden="true" /> Try again
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const selectedOption = result.options.find((option) => option.id === selectedId) ?? result.options[0];
+  const notices = serviceNotices(result);
+
+  return (
+    <section className="results" aria-label="Journey options">
+      <div className="results-head">
+        <div>
+          <h2>Ways back to your car</h2>
+          <p>{pickReason(result)}</p>
+        </div>
+        <button type="button" className="refresh-button" onClick={onRetry}>
+          <RefreshCw size={14} aria-hidden="true" /> Refresh
+        </button>
+      </div>
+
+      <div className="options-list">
+        {result.options.map((option) => (
+          <OptionCard
+            key={option.id}
+            option={option}
+            selected={option.id === selectedOption.id}
+            requestedAt={result.requestedAt}
+            landing={landing}
+            car={car}
+            currency={currency}
+            onSelect={onSelect}
+            onViewMap={onViewMap}
+            onCurrencyChange={onCurrencyChange}
+          />
+        ))}
+      </div>
+
+      {notices.length > 0 ? (
+        <div className="service-notices">
+          {notices.map((notice) => (
+            <p key={notice.text} className={`service-notice${notice.tone === 'info' ? ' service-notice--info' : ''}`}>
+              {notice.tone === 'info' ? (
+                <Info size={15} aria-hidden="true" />
+              ) : (
+                <CircleAlert size={15} aria-hidden="true" />
+              )}
+              <span>{notice.text}</span>
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
