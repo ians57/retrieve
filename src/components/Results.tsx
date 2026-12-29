@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
+import '../results-actions.css';
 import {
   BusFront,
   CarTaxiFront,
   Check,
   ChevronDown,
   CircleAlert,
+  Flag,
   Footprints,
   Info,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
 import type { Currency, Place, PlanResult, TravelOption } from '../types';
 import { formatClock, formatDistance, formatDuration, formatMoney, pluralize, waitNote } from '../lib/format';
 import { estimateTaxiFare, transitGroup } from '../lib/plan';
+import { buildRouteReport } from '../lib/report';
 import { OptionDetail } from './OptionDetail';
 
 type ResultsStatus = 'loading' | 'done' | 'error';
@@ -360,6 +363,14 @@ export function Results({
 
   const selectedOption = result.options.find((option) => option.id === selectedId) ?? result.options[0];
   const notices = serviceNotices(result);
+  const report = buildRouteReport({
+    result,
+    option: selectedOption,
+    landing,
+    car,
+    currency,
+    userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  });
 
   return (
     <section className="results" aria-label="Journey options">
@@ -368,9 +379,21 @@ export function Results({
           <h2>Ways back to your car</h2>
           <p>{pickReason(result)}</p>
         </div>
-        <button type="button" className="refresh-button" onClick={onRetry}>
-          <RefreshCw size={14} aria-hidden="true" /> Refresh
-        </button>
+        <div className="results-actions">
+          <button type="button" className="refresh-button" onClick={onRetry}>
+            <RefreshCw size={14} aria-hidden="true" /> Refresh
+          </button>
+          <a
+            className="refresh-button report-button"
+            href={report.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open a GitHub issue with the selected route details"
+            aria-label={`Report the selected route (${selectedOption.title}) on GitHub, opens in a new tab`}
+          >
+            <Flag size={13} aria-hidden="true" /> Report route
+          </a>
+        </div>
       </div>
 
       <div className="options-list">

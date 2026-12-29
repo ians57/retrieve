@@ -33,6 +33,12 @@ The production build adds:
 
 The service worker caches only this app's own files after the first visit. Planning a route still needs a network connection. Service worker registration happens only in the production build, so `npm run dev` does not cache files.
 
+## Report a route
+
+Use **Report route** at the top of the results. It opens a GitHub issue for the selected option. The issue includes the trip, the chosen option and the other options shown. Add what you expected in the **Expected route or decision** section, then submit.
+
+The issue template is `.github/ISSUE_TEMPLATE/route-report.md`. Testers need a GitHub account to submit. Remove private places and details before submitting.
+
 ## Run it
 
 ```bash
@@ -104,6 +110,7 @@ The fare range is deliberately broad. It is calculated from driving distance and
 - Location access only happens when you press the crosshair button, and your browser asks for permission.
 - Requests to Photon, OSRM, Transitous and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.
 - The installed app caches its own app shell files on your device. It does not cache your searches or journeys.
+- **Report route** puts the trip places, coordinates and selected option into the GitHub issue link. GitHub receives them when you open the link. Remove anything private before submitting.
 
 ## Limits
 
