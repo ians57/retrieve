@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
-import type { Currency, Place, PlanResult, TransitItinerary, TransitStatus } from './types';
+import type { Currency, MoreRoutesState, Place, PlanResult, RoadRoute, TransitItinerary, TransitStatus } from './types';
 import { AboutDialog } from './components/AboutDialog';
 import { InstallButton } from './components/InstallButton';
 import { MapStage } from './components/MapStage';
@@ -15,10 +15,24 @@ import type { TaxiTail } from './lib/plan';
 import { fetchDrivingRoute, fetchRoadRoutes } from './services/osrm';
 import type { RoadRoutesResult } from './services/osrm';
 import { reverseGeocode } from './services/photon';
-import { planTransit } from './services/transitous';
+import { MORE_ROUTES_OPTIONS, itinerarySignature, planTransit } from './services/transitous';
 
 type Status = 'idle' | 'loading' | 'done' | 'error';
 type DepartureMode = 'now' | 'later';
+
+type PlanContext = {
+  from: Place;
+  to: Place;
+  requestedAt: Date;
+  transit: TransitItinerary[];
+  taxiTails: TaxiTail[];
+  pickup: Place | null;
+  pickupTransit: TransitItinerary[];
+  drive: RoadRoute | null;
+  foot: RoadRoute | null;
+  /** Extra minutes after the first departure that More routes has already searched. */
+  searchedOffsetMin: number;
+};
 
 const STORAGE_CAR = 'retrieve.car.v1';
 const STORAGE_PICKUP = 'retrieve.pickup.v1';
@@ -93,8 +107,13 @@ export default function App() {
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [moreState, setMoreState] = useState<MoreRoutesState>('idle');
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [moreAdded, setMoreAdded] = useState(0);
 
   const requestSeq = useRef(0);
+  const planContextRef = useRef<PlanContext | null>(null);
+  const moreBusyRef = useRef(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const mapPanelRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -134,11 +153,16 @@ export default function App() {
 
   const clearPlan = useCallback(() => {
     requestSeq.current += 1;
+    planContextRef.current = null;
+    moreBusyRef.current = false;
     setStatus('idle');
     setResult(null);
     setError(null);
     setSelectedId(null);
     setFormError(null);
+    setMoreState('idle');
+    setMoreError(null);
+    setMoreAdded(0);
   }, []);
 
   const executePlan = useCallback(async (from: Place, to: Place, requestedAt: Date, pickupPoint: Place | null = null) => {
@@ -148,6 +172,10 @@ export default function App() {
     setError(null);
     setSelectedId(null);
     setFormError(null);
+    setMoreState('idle');
+    setMoreError(null);
+    setMoreAdded(0);
+    planContextRef.current = null;
 
     try {
       if (haversineMeters(from.lat, from.lon, to.lat, to.lon) < 100) {
@@ -229,6 +257,19 @@ export default function App() {
         foot: roads.walk,
       });
 
+      planContextRef.current = {
+        from,
+        to,
+        requestedAt,
+        transit,
+        taxiTails,
+        pickup: pickupPoint,
+        pickupTransit,
+        drive: roads.drive,
+        foot: roads.walk,
+        searchedOffsetMin: 0,
+      };
+
       const planResult: PlanResult = {
         requestedAt: requestedAt.toISOString(),
         options,
@@ -278,6 +319,133 @@ export default function App() {
     },
     [clearPlan],
   );
+
+  const handleMoreRoutes = useCallback(async () => {
+    const ctx = planContextRef.current;
+    if (!ctx || moreBusyRef.current) return;
+
+    const seq = requestSeq.current;
+    moreBusyRef.current = true;
+    setMoreState('loading');
+    setMoreError(null);
+
+    const firstTime = new Date(ctx.requestedAt.getTime() + ctx.searchedOffsetMin * 60_000);
+    const secondTime = new Date(ctx.requestedAt.getTime() + (ctx.searchedOffsetMin + 30) * 60_000);
+
+    try {
+      const [carSettled, pickupSettled] = await Promise.all([
+        Promise.allSettled([
+          planTransit(ctx.from, ctx.to, firstTime, MORE_ROUTES_OPTIONS),
+          planTransit(ctx.from, ctx.to, secondTime, MORE_ROUTES_OPTIONS),
+        ]),
+        ctx.pickup
+          ? Promise.allSettled([
+              planTransit(ctx.from, ctx.pickup, firstTime, MORE_ROUTES_OPTIONS),
+              planTransit(ctx.from, ctx.pickup, secondTime, MORE_ROUTES_OPTIONS),
+            ])
+          : Promise.resolve<PromiseSettledResult<TransitItinerary[]>[]>([]),
+      ]);
+      if (seq !== requestSeq.current) return;
+
+      const allSettled = [...carSettled, ...pickupSettled];
+      if (allSettled.every((item) => item.status === 'rejected')) {
+        const rejected = allSettled.find((item): item is PromiseRejectedResult => item.status === 'rejected');
+        setMoreState('error');
+        setMoreError(
+          errorText(rejected?.reason, 'The public transport planner could not check more routes just now.'),
+        );
+        return;
+      }
+
+      const collectNew = (known: Set<string>, settled: PromiseSettledResult<TransitItinerary[]>[]) => {
+        const fresh: TransitItinerary[] = [];
+        for (const item of settled) {
+          if (item.status !== 'fulfilled') continue;
+          for (const itinerary of item.value) {
+            const key = itinerarySignature(itinerary);
+            if (known.has(key)) continue;
+            known.add(key);
+            fresh.push(itinerary);
+          }
+        }
+        fresh.sort(
+          (a, b) => Date.parse(a.endTime) - Date.parse(b.endTime) || Date.parse(a.startTime) - Date.parse(b.startTime),
+        );
+        return fresh;
+      };
+
+      const newCar = collectNew(new Set(ctx.transit.map(itinerarySignature)), carSettled);
+      const newPickup = collectNew(new Set(ctx.pickupTransit.map(itinerarySignature)), pickupSettled);
+
+      if (newCar.length === 0 && newPickup.length === 0) {
+        ctx.searchedOffsetMin += 60;
+        setMoreState('empty');
+        return;
+      }
+
+      // A slower route can wait a long time at a station. Offer a taxi from there too.
+      const newTails: TaxiTail[] = [];
+      if (newCar.length > 0) {
+        const knownStations = new Set(ctx.taxiTails.map((tail) => tail.candidate.place.id));
+        const stationCandidates = findTaxiStationCandidates(newCar)
+          .filter((candidate) => !knownStations.has(candidate.place.id))
+          .sort(
+            (a, b) =>
+              haversineMeters(a.place.lat, a.place.lon, ctx.to.lat, ctx.to.lon) -
+              haversineMeters(b.place.lat, b.place.lon, ctx.to.lat, ctx.to.lon),
+          )
+          .slice(0, 2);
+        if (stationCandidates.length > 0) {
+          const drives = await Promise.all(
+            stationCandidates.map((candidate) => fetchDrivingRoute(candidate.place, ctx.to)),
+          );
+          if (seq !== requestSeq.current) return;
+          stationCandidates.forEach((candidate, index) => {
+            const drive = drives[index];
+            if (!drive || drive.duration >= candidate.waitSec) return;
+            newTails.push({
+              candidate: { ...candidate, itineraryIndex: candidate.itineraryIndex + ctx.transit.length },
+              drive,
+            });
+          });
+        }
+      }
+
+      const combinedTransit = [...ctx.transit, ...newCar];
+      const combinedPickup = [...ctx.pickupTransit, ...newPickup];
+      const combinedTails = [...ctx.taxiTails, ...newTails];
+      const { options, pickId } = buildOptions({
+        requestedAt: ctx.requestedAt,
+        transit: combinedTransit,
+        taxiTails: combinedTails,
+        pickup: ctx.pickup,
+        pickupTransit: combinedPickup,
+        drive: ctx.drive,
+        foot: ctx.foot,
+      });
+
+      planContextRef.current = {
+        ...ctx,
+        transit: combinedTransit,
+        pickupTransit: combinedPickup,
+        taxiTails: combinedTails,
+        searchedOffsetMin: ctx.searchedOffsetMin + 60,
+      };
+      setResult((previous) => {
+        if (!previous) return previous;
+        if (newCar.length > 0) {
+          const next: PlanResult = { ...previous, options, pickId, transitStatus: 'ok' };
+          delete next.transitError;
+          return next;
+        }
+        return { ...previous, options, pickId };
+      });
+      setMoreAdded(newCar.length + newPickup.length + newTails.length);
+      setMoreState('done');
+    } finally {
+      moreBusyRef.current = false;
+    }
+  }, []);
 
   const handleDepartureModeChange = (mode: DepartureMode) => {
     if (mode === 'later') {
@@ -436,6 +604,10 @@ export default function App() {
                   onRetry={handleSubmit}
                   onViewMap={scrollToMap}
                   onCurrencyChange={setCurrency}
+                  moreState={moreState}
+                  moreError={moreError}
+                  moreAdded={moreAdded}
+                  onMoreRoutes={handleMoreRoutes}
                 />
               ) : null}
             </div>
