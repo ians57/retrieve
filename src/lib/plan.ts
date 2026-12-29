@@ -1,5 +1,6 @@
 import type {
   LatLon,
+  Place,
   RoadRoute,
   RouteSegment,
   TransitItinerary,
@@ -191,9 +192,14 @@ function transitTitle(legs: TransitLeg[], hasWalk: boolean): string {
   return `${joined}${hasWalk ? ' + walk' : ''}`;
 }
 
-function buildTransitOptions(itineraries: TransitItinerary[], requestedAt: Date): TravelOption[] {
+function buildTransitOptions(
+  itineraries: TransitItinerary[],
+  requestedAt: Date,
+  idPrefix = 'transit',
+  pickup?: Place,
+): TravelOption[] {
   return itineraries.map((itinerary, index) => {
-    const id = `transit-${index}`;
+    const id = `${idPrefix}-${index}`;
     const legs = itinerary.legs;
     const transitLegs = legs.filter((leg) => leg.mode !== 'WALK');
     const walkLegs = legs.filter((leg) => leg.mode === 'WALK');
@@ -203,10 +209,12 @@ function buildTransitOptions(itineraries: TransitItinerary[], requestedAt: Date)
     const startMs = Date.parse(itinerary.startTime);
     const waitSec = Number.isFinite(startMs) ? Math.max(0, (startMs - requestedAt.getTime()) / 1000) : 0;
 
+    const baseTitle = transitTitle(transitLegs, walkLegs.length > 0);
+
     return {
       id,
       kind: 'transit',
-      title: transitTitle(transitLegs, walkLegs.length > 0),
+      title: pickup ? `${baseTitle} to ${pickup.name}` : baseTitle,
       durationSec,
       effectiveDurationSec: durationSec + waitSec,
       waitSec,
@@ -214,6 +222,7 @@ function buildTransitOptions(itineraries: TransitItinerary[], requestedAt: Date)
       walkingMeters,
       segments: legs.map((leg, legIndex) => buildLegSegment(leg, id, legIndex)),
       itinerary,
+      ...(pickup ? { pickup } : {}),
     };
   });
 }
@@ -275,6 +284,8 @@ function buildWalkOption(foot: RoadRoute): TravelOption {
 type BuildOptionsInput = {
   requestedAt: Date;
   transit: TransitItinerary[];
+  pickup?: Place | null;
+  pickupTransit?: TransitItinerary[];
   drive: RoadRoute | null;
   foot: RoadRoute | null;
 };
@@ -284,38 +295,68 @@ type BuildOptionsOutput = {
   pickId: string | null;
 };
 
-export function buildOptions({ requestedAt, transit, drive, foot }: BuildOptionsInput): BuildOptionsOutput {
+export function buildOptions({
+  requestedAt,
+  transit,
+  pickup,
+  pickupTransit = [],
+  drive,
+  foot,
+}: BuildOptionsInput): BuildOptionsOutput {
   const transitOptions = buildTransitOptions(transit, requestedAt);
+  const pickupOptions = pickup ? buildTransitOptions(pickupTransit, requestedAt, 'pickup', pickup) : [];
   const taxi = drive ? buildTaxiOption(drive) : null;
   const walk = foot ? buildWalkOption(foot) : null;
 
-  const hasSameDayTransit = transitOptions.some(
+  const hasSameDayCarTransit = transitOptions.some(
+    (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
+  );
+  const sameDayPickup = pickupOptions.find(
     (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
   );
 
-  // If every bus and train option arrives on a later day, prefer a taxi when the
-  // drive is relatively close instead of sending the pilot back the next day.
+  // If no bus or train option reaches the car the same day, a same-day route to
+  // the pickup point is the best way home before we consider a taxi.
+  const pickupForOvernight = !hasSameDayCarTransit ? sameDayPickup : undefined;
+
+  // If every bus and train option to the car arrives on a later day, prefer a taxi
+  // when the drive is relatively close instead of sending the pilot back the next day.
   const closeTaxiForOvernight =
-    taxi && transitOptions.length > 0 && !hasSameDayTransit && taxi.durationSec <= 3 * 60 * 60 ? taxi : null;
+    taxi &&
+    transitOptions.length > 0 &&
+    !hasSameDayCarTransit &&
+    !pickupForOvernight &&
+    taxi.durationSec <= 3 * 60 * 60
+      ? taxi
+      : null;
 
   // Otherwise prefer public transport when it gets you back within a reasonable time of a taxi.
-  const transitWithinReach = closeTaxiForOvernight
-    ? undefined
-    : transitOptions.find((option) => {
-        if (!taxi) return true;
-        const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
-        return option.effectiveDurationSec <= limit;
-      });
+  const transitWithinReach =
+    closeTaxiForOvernight || pickupForOvernight
+      ? undefined
+      : transitOptions.find((option) => {
+          if (!taxi) return true;
+          const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
+          return option.effectiveDurationSec <= limit;
+        });
 
   const fallback = [taxi, walk]
     .filter((option): option is TravelOption => option !== null)
     .sort((a, b) => a.durationSec - b.durationSec)[0];
 
-  const pick = closeTaxiForOvernight ?? transitWithinReach ?? fallback ?? transitOptions[0] ?? null;
+  const pick =
+    pickupForOvernight ??
+    closeTaxiForOvernight ??
+    transitWithinReach ??
+    fallback ??
+    transitOptions[0] ??
+    pickupOptions[0] ??
+    null;
   const pickId = pick?.id ?? null;
 
   const pool: TravelOption[] = [
     ...transitOptions,
+    ...pickupOptions,
     ...(taxi ? [taxi] : []),
     ...(walk ? [walk] : []),
   ];
