@@ -55,11 +55,11 @@ export async function planTransit(
   options: PlanTransitOptions = {},
 ): Promise<TransitItinerary[]> {
   const {
-    numItineraries = 4,
+    numItineraries = 6,
     maxTransfers = 3,
-    maxDurationFactor = 1.6,
-    maxDurationExtraSec = 10 * 60,
-    maxResults = 4,
+    maxDurationFactor = 1.8,
+    maxDurationExtraSec = 15 * 60,
+    maxResults = 6,
   } = options;
 
   const params = new URLSearchParams({
@@ -119,21 +119,10 @@ export async function planTransit(
     (itinerary) => itinerary.duration <= bestDuration * maxDurationFactor + maxDurationExtraSec * 1000,
   );
 
-  let pool: TransitItinerary[];
-  if (maxTransfers > 3) {
-    // More routes keeps every journey in reach, including ones with many changes.
-    pool = withinReach;
-  } else {
-    // Show a 3-change journey when it is quicker than the best journey with fewer changes.
-    // The timeline starts at the landing spot, so the pilot can judge the walk or bus to the first stop.
-    const simpleDurations = withinReach
-      .filter((itinerary) => (itinerary.transfers ?? 0) <= 2)
-      .map((itinerary) => itinerary.duration);
-    const bestSimpleDuration = simpleDurations.length > 0 ? Math.min(...simpleDurations) : Infinity;
-    pool = withinReach.filter(
-      (itinerary) => (itinerary.transfers ?? 0) <= 2 || itinerary.duration < bestSimpleDuration,
-    );
-  }
+  // Keep every journey that is within reach of the best one, including ones with more
+  // changes. More routes widens the reach and transfer limits further on demand.
+  // Train options can be complicated and still get you home, so they stay visible.
+  let pool: TransitItinerary[] = withinReach;
 
   const seen = new Set<string>();
   const unique = pool.filter((itinerary) => {
