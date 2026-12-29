@@ -36,7 +36,7 @@ type ResultsProps = {
   onCurrencyChange: (currency: Currency) => void;
 };
 
-type NoteTone = 'plain' | 'live' | 'warn';
+type NoteTone = 'plain' | 'live' | 'warn' | 'pickup';
 type Note = { text: string; tone: NoteTone };
 
 function transitGroups(option: TravelOption): Set<string> {
@@ -103,6 +103,7 @@ function firstLegText(option: TravelOption): string {
 function optionNotes(option: TravelOption): Note[] {
   const notes: Note[] = [];
   if (option.kind === 'transit') {
+    if (option.pickup) notes.push({ text: 'Lyn pickup', tone: 'pickup' });
     const wait = waitNote(option.waitSec);
     if (wait) notes.push({ text: wait, tone: 'warn' });
     const transfers = option.itinerary?.transfers ?? 0;
@@ -132,6 +133,17 @@ function pickReason(result: PlanResult): string {
   const hasTransit = result.options.some((option) => option.kind === 'transit');
 
   if (pick.kind === 'transit') {
+    if (pick.pickup) {
+      const carItineraries = result.options
+        .filter((option) => option.kind === 'transit' && option.itinerary && !option.pickup)
+        .map((option) => option.itinerary);
+      const carOnlyNextDay =
+        carItineraries.length > 0 &&
+        carItineraries.every((itinerary) => itinerary && !isSameLocalDay(itinerary.endTime, result.requestedAt));
+      return carOnlyNextDay
+        ? `Bus and train routes to your car arrive the next day, so this route to ${pick.pickup.name} is the best way home. Lyn can pick you up there.`
+        : `This route gets you to ${pick.pickup.name}, where Lyn can pick you up.`;
+    }
     return hasTaxi
       ? 'Our pick balances time and cost. A taxi is faster, but costs more.'
       : 'Our pick is the best bus or train option for this time.';
@@ -162,6 +174,7 @@ function serviceNotices(result: PlanResult): ServiceNotice[] {
   }
   if (result.taxiError) notices.push({ text: `Taxi option unavailable: ${result.taxiError}`, tone: 'error' });
   if (result.walkError) notices.push({ text: `Walking option unavailable: ${result.walkError}`, tone: 'error' });
+  if (result.pickupError) notices.push({ text: `Lyn pickup route unavailable: ${result.pickupError}`, tone: 'error' });
   return notices;
 }
 
@@ -266,7 +279,7 @@ function OptionCard({
             {notes.map((note) => (
               <span
                 key={note.text}
-                className={`note-chip${note.tone === 'live' ? ' note-chip--live' : note.tone === 'warn' ? ' note-chip--warn' : ''}`}
+                className={`note-chip${note.tone === 'live' ? ' note-chip--live' : note.tone === 'warn' ? ' note-chip--warn' : note.tone === 'pickup' ? ' note-chip--pickup' : ''}`}
               >
                 {note.tone === 'live' ? <span className="live-dot" aria-hidden="true" /> : null}
                 {note.text}
