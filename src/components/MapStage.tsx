@@ -8,6 +8,7 @@ import { WingIcon } from './WingIcon';
 type MapStageProps = {
   landing: Place | null;
   car: Place | null;
+  pickup: Place | null;
   option: TravelOption | null;
   onTryExample: () => void;
 };
@@ -16,9 +17,11 @@ const WING_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40
 
 const CAR_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
 
-function markerIcon(kind: 'landing' | 'car'): L.DivIcon {
-  const label = kind === 'landing' ? 'Landing' : 'Your car';
-  const svg = kind === 'landing' ? WING_PIN_SVG : CAR_PIN_SVG;
+const PICKUP_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>`;
+
+function markerIcon(kind: 'landing' | 'car' | 'pickup'): L.DivIcon {
+  const label = kind === 'landing' ? 'Landing' : kind === 'car' ? 'Your car' : 'Lyn pickup';
+  const svg = kind === 'landing' ? WING_PIN_SVG : kind === 'car' ? CAR_PIN_SVG : PICKUP_PIN_SVG;
   return L.divIcon({
     className: 'pin-wrap',
     html: `<span class="map-marker map-marker--${kind}"><span class="map-marker-label">${label}</span><span class="map-pin map-pin--${kind}"><span class="map-pin-icon">${svg}</span></span></span>`,
@@ -118,7 +121,7 @@ function captionFor(
   return { kicker: 'Your retrieve', title: 'Car pinned', meta: 'Add where you landed' };
 }
 
-export function MapStage({ landing, car, option, onTryExample }: MapStageProps) {
+export function MapStage({ landing, car, pickup, option, onTryExample }: MapStageProps) {
   const mapElRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
@@ -174,11 +177,11 @@ export function MapStage({ landing, car, option, onTryExample }: MapStageProps) 
 
     const boundsPoints: L.LatLng[] = [];
 
-    const addMarker = (place: Place, kind: 'landing' | 'car') => {
+    const addMarker = (place: Place, kind: 'landing' | 'car' | 'pickup') => {
       const marker = L.marker([place.lat, place.lon], {
         icon: markerIcon(kind),
         keyboard: false,
-        zIndexOffset: kind === 'landing' ? 1000 : 900,
+        zIndexOffset: kind === 'landing' ? 1000 : kind === 'car' ? 900 : 800,
       });
       marker.addTo(markerLayer);
       boundsPoints.push(L.latLng(place.lat, place.lon));
@@ -186,6 +189,7 @@ export function MapStage({ landing, car, option, onTryExample }: MapStageProps) 
 
     if (landing) addMarker(landing, 'landing');
     if (car) addMarker(car, 'car');
+    if (pickup) addMarker(pickup, 'pickup');
 
     if (option) {
       for (const segment of option.segments) {
@@ -226,7 +230,7 @@ export function MapStage({ landing, car, option, onTryExample }: MapStageProps) 
         animate: false,
       });
     }
-  }, [landing, car, option, ready]);
+  }, [landing, car, pickup, option, ready]);
 
   if (!hasAnyPosition) {
     return <Placeholder onTryExample={onTryExample} />;
