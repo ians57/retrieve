@@ -36,7 +36,7 @@ type ResultsProps = {
   onCurrencyChange: (currency: Currency) => void;
 };
 
-type NoteTone = 'plain' | 'live' | 'warn' | 'pickup';
+type NoteTone = 'plain' | 'live' | 'warn' | 'pickup' | 'taxi';
 type Note = { text: string; tone: NoteTone };
 
 function transitGroups(option: TravelOption): Set<string> {
@@ -73,7 +73,7 @@ function optionSub(option: TravelOption, requestedAt: string, currency: Currency
     return `Door to door · guide fare ${formatMoney(fare.min, currency)}–${formatMoney(fare.max, currency)}`;
   }
   if (option.kind === 'transit' && option.itinerary) {
-    return `Leave ${formatClock(option.itinerary.startTime)} · arrive ${formatClock(option.itinerary.endTime)}`;
+    return `Leave ${formatClock(option.itinerary.startTime)} · arrive ${option.taxiTail ? 'about ' : ''}${formatClock(option.itinerary.endTime)}`;
   }
   const arrival = new Date(Date.parse(requestedAt) + option.durationSec * 1000);
   const distance = formatDistance(option.distanceMeters);
@@ -103,6 +103,7 @@ function firstLegText(option: TravelOption): string {
 function optionNotes(option: TravelOption): Note[] {
   const notes: Note[] = [];
   if (option.kind === 'transit') {
+    if (option.taxiTail) notes.push({ text: `Taxi from ${option.taxiTail.station.name}`, tone: 'taxi' });
     if (option.pickup) notes.push({ text: 'Lyn pickup', tone: 'pickup' });
     const wait = waitNote(option.waitSec);
     if (wait) notes.push({ text: wait, tone: 'warn' });
@@ -133,6 +134,17 @@ function pickReason(result: PlanResult): string {
   const hasTransit = result.options.some((option) => option.kind === 'transit');
 
   if (pick.kind === 'transit') {
+    if (pick.taxiTail) {
+      const carItineraries = result.options
+        .filter((option) => option.kind === 'transit' && option.itinerary && !option.pickup && !option.taxiTail)
+        .map((option) => option.itinerary);
+      const carOnlyNextDay =
+        carItineraries.length > 0 &&
+        carItineraries.every((itinerary) => itinerary && !isSameLocalDay(itinerary.endTime, result.requestedAt));
+      return carOnlyNextDay
+        ? `Bus and train routes to your car arrive the next day, so a taxi from ${pick.taxiTail.station.name} gets you back sooner.`
+        : `Take a taxi from ${pick.taxiTail.station.name} to finish the trip to your car.`;
+    }
     if (pick.pickup) {
       const carItineraries = result.options
         .filter((option) => option.kind === 'transit' && option.itinerary && !option.pickup)
@@ -279,7 +291,7 @@ function OptionCard({
             {notes.map((note) => (
               <span
                 key={note.text}
-                className={`note-chip${note.tone === 'live' ? ' note-chip--live' : note.tone === 'warn' ? ' note-chip--warn' : note.tone === 'pickup' ? ' note-chip--pickup' : ''}`}
+                className={`note-chip${note.tone === 'live' ? ' note-chip--live' : note.tone === 'warn' ? ' note-chip--warn' : note.tone === 'pickup' ? ' note-chip--pickup' : note.tone === 'taxi' ? ' note-chip--taxi' : ''}`}
               >
                 {note.tone === 'live' ? <span className="live-dot" aria-hidden="true" /> : null}
                 {note.text}
