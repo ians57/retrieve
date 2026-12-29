@@ -409,6 +409,24 @@ type BuildOptionsOutput = {
   pickId: string | null;
 };
 
+function optionArrivalMs(option: TravelOption, requestedAtMs: number): number {
+  if (option.itinerary) {
+    const end = Date.parse(option.itinerary.endTime);
+    if (Number.isFinite(end)) return end;
+  }
+  return requestedAtMs + option.durationSec * 1000;
+}
+
+/** Display order: same-day transit to car, taxi, other return options, then next day. */
+function optionDisplayRank(option: TravelOption, requestedAt: Date): number {
+  const arrivalMs = optionArrivalMs(option, requestedAt.getTime());
+  const sameDay = isSameLocalDay(arrivalMs, requestedAt);
+  if (!sameDay) return 3;
+  if (!option.pickup && option.kind === 'transit') return 0;
+  if (!option.pickup && option.kind === 'taxi') return 1;
+  return 2;
+}
+
 export function buildOptions({
   requestedAt,
   transit,
@@ -419,55 +437,44 @@ export function buildOptions({
   foot,
 }: BuildOptionsInput): BuildOptionsOutput {
   const transitOptions = buildTransitOptions(transit, requestedAt);
-  const hybridOptions = buildTaxiTailOptions(taxiTails, transit, requestedAt);
+  const hybridOptions = buildTaxiTailOptions(taxiTails, transit, requestedAt).sort(
+    (a, b) => (a.taxiTail?.drive.duration ?? 0) - (b.taxiTail?.drive.duration ?? 0),
+  );
   const pickupOptions = pickup ? buildTransitOptions(pickupTransit, requestedAt, 'pickup', pickup) : [];
   const taxi = drive ? buildTaxiOption(drive) : null;
   const walk = foot ? buildWalkOption(foot) : null;
 
-  const hasSameDayCarTransit = transitOptions.some(
+  const sameDayTransit = transitOptions.find(
+    (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
+  );
+  const sameDayHybrid = hybridOptions.find(
     (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
   );
   const sameDayPickup = pickupOptions.find(
     (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
   );
-  const sameDayHybrid = !hasSameDayCarTransit
-    ? hybridOptions.find((option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt))
-    : undefined;
+  const sameDayTaxi =
+    taxi && isSameLocalDay(optionArrivalMs(taxi, requestedAt.getTime()), requestedAt) ? taxi : null;
 
-  // If no bus or train option reaches the car the same day, a same-day route to
-  // the pickup point is the best way home before we consider a taxi.
-  const pickupForOvernight = !hasSameDayCarTransit ? sameDayPickup : undefined;
-
-  // If every bus and train option to the car arrives on a later day, prefer a taxi
-  // when the drive is relatively close instead of sending the pilot back the next day.
-  const closeTaxiForOvernight =
-    taxi &&
-    transitOptions.length > 0 &&
-    !hasSameDayCarTransit &&
-    !pickupForOvernight &&
-    taxi.durationSec <= 3 * 60 * 60
-      ? taxi
-      : null;
-
-  // Otherwise prefer public transport when it gets you back within a reasonable time of a taxi.
-  const transitWithinReach =
-    closeTaxiForOvernight || pickupForOvernight || sameDayHybrid
-      ? undefined
-      : transitOptions.find((option) => {
-          if (!taxi) return true;
-          const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
-          return option.effectiveDurationSec <= limit;
-        });
+  // Prefer public transport when it gets you back within a reasonable time of a taxi.
+  const transitWithinReach = transitOptions.find((option) => {
+    if (!taxi) return true;
+    const limit = Math.max(taxi.durationSec * 2.2 + 20 * 60, 40 * 60);
+    return option.effectiveDurationSec <= limit;
+  });
 
   const fallback = [taxi, walk]
     .filter((option): option is TravelOption => option !== null)
     .sort((a, b) => a.durationSec - b.durationSec)[0];
 
+  // Same-day return to the car comes first, then the taxi, then other return
+  // options, then next-day routes.
   const pick =
-    pickupForOvernight ??
-    closeTaxiForOvernight ??
+    (sameDayTransit && transitWithinReach) ??
     sameDayHybrid ??
-    transitWithinReach ??
+    sameDayTaxi ??
+    sameDayPickup ??
+    sameDayTransit ??
     fallback ??
     transitOptions[0] ??
     hybridOptions[0] ??
@@ -492,14 +499,20 @@ export function buildOptions({
     return { ...option, tag: undefined };
   });
 
-  const ordered: TravelOption[] = [];
-  if (pickId) {
-    const first = tagged.find((option) => option.id === pickId);
-    if (first) ordered.push(first);
-  }
-  for (const option of tagged) {
-    if (option.id !== pickId) ordered.push(option);
-  }
+  const poolIndex = new Map(pool.map((option, index) => [option.id, index]));
+  const requestedAtMs = requestedAt.getTime();
+  const ordered = [...tagged].sort((a, b) => {
+    const rankDiff = optionDisplayRank(a, requestedAt) - optionDisplayRank(b, requestedAt);
+    if (rankDiff !== 0) return rankDiff;
+    if (a.id === pickId) return -1;
+    if (b.id === pickId) return 1;
+    const rank = optionDisplayRank(a, requestedAt);
+    if (rank === 0 || rank === 3) {
+      const arrivalDiff = optionArrivalMs(a, requestedAtMs) - optionArrivalMs(b, requestedAtMs);
+      if (arrivalDiff !== 0) return arrivalDiff;
+    }
+    return (poolIndex.get(a.id) ?? 0) - (poolIndex.get(b.id) ?? 0);
+  });
 
   return { options: ordered, pickId };
 }
