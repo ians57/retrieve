@@ -14,6 +14,8 @@ Set where you landed and where your car is. Retrieve compares:
 - bus, coach and train options, with live departures when operators provide them
 - a walking route
 
+You can add an optional pickup point, such as a station near home. Lyn can pick you up there. Retrieve then also plans bus and train routes to that point.
+
 The best option comes first. Tap any option to see its steps on a map and a timeline of legs. Tap it again to collapse it. The car location is saved in the browser for the next flight.
 
 ## Install on your phone
@@ -71,7 +73,7 @@ This is a front end only. The browser calls public, key-free services directly:
 
 A bus leg in the UK or Ireland shows **Track on bustimes.org**. It opens a [bustimes.org](https://bustimes.org/) search for the bus number and operator in a new tab. The link is hidden for buses outside the UK and Ireland.
 
-When all bus and train options arrive on a later day, the app picks a taxi instead if the drive is three hours or less.
+When no bus or train option reaches your car on the same day, the app picks a same-day route to your pickup point if one exists. Otherwise, it picks a taxi instead if the drive is three hours or less.
 
 No API keys are needed.
 
@@ -109,7 +111,7 @@ The fare range is deliberately broad. It is calculated from driving distance and
 ## Privacy
 
 - There is no account, analytics or app server.
-- Your car location and chosen currency are stored in `localStorage` on your device.
+- Your car location, optional pickup point and chosen currency are stored in `localStorage` on your device.
 - Your landing location is not saved.
 - Location access only happens when you press the crosshair button, and your browser asks for permission.
 - Requests to Photon, OSRM, Transitous and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.
