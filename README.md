@@ -71,6 +71,8 @@ This is a front end only. The browser calls public, key-free services directly:
 
 A bus leg in the UK or Ireland shows **Track on bustimes.org**. It opens a [bustimes.org](https://bustimes.org/) search for the bus number and operator in a new tab. The link is hidden for buses outside the UK and Ireland.
 
+When all bus and train options arrive on a later day, the app picks a taxi instead if the drive is three hours or less.
+
 No API keys are needed.
 
 ## Transitous policy and open-source setup

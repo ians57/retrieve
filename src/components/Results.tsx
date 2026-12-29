@@ -15,7 +15,7 @@ import {
   TramFront,
 } from 'lucide-react';
 import type { Currency, Place, PlanResult, TravelOption } from '../types';
-import { formatClock, formatDistance, formatDuration, formatMoney, pluralize, waitNote } from '../lib/format';
+import { formatClock, formatDistance, formatDuration, formatMoney, isSameLocalDay, pluralize, waitNote } from '../lib/format';
 import { estimateTaxiFare, getShortLineCode, modeNoun, transitGroup } from '../lib/plan';
 import { buildRouteReport } from '../lib/report';
 import { OptionDetail } from './OptionDetail';
@@ -117,6 +117,14 @@ function optionNotes(option: TravelOption): Note[] {
   return notes;
 }
 
+function transitOnlyNextDay(result: PlanResult): boolean {
+  const itineraries = result.options
+    .map((option) => option.itinerary)
+    .filter((itinerary): itinerary is NonNullable<typeof itinerary> => Boolean(itinerary));
+  if (itineraries.length === 0) return false;
+  return itineraries.every((itinerary) => !isSameLocalDay(itinerary.endTime, result.requestedAt));
+}
+
 function pickReason(result: PlanResult): string {
   const pick = result.options.find((option) => option.id === result.pickId) ?? result.options[0];
   if (!pick) return '';
@@ -129,6 +137,9 @@ function pickReason(result: PlanResult): string {
       : 'Our pick is the best bus or train option for this time.';
   }
   if (pick.kind === 'taxi') {
+    if (transitOnlyNextDay(result)) {
+      return 'Bus and train options only get you back the next day, so a taxi makes more sense here.';
+    }
     if (hasTransit) return 'The next bus or train means a long wait, so a taxi makes more sense here.';
     if (result.transitStatus === 'error') {
       return 'Bus and train times could not be loaded, so a taxi is the quickest option shown.';
