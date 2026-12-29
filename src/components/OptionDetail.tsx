@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Flag,
   Footprints,
   Map as MapIcon,
   Navigation,
@@ -75,8 +76,8 @@ function transitLegDetail(leg: TransitLeg): string {
   return parts.join(' · ');
 }
 
-function walkLegTitle(leg: TransitLeg, index: number, total: number): string {
-  if (index === total - 1) return 'Walk to your car';
+function walkLegTitle(leg: TransitLeg, index: number, total: number, pickup?: Place): string {
+  if (index === total - 1) return pickup ? `Meet Lyn at ${pickup.name}` : 'Walk to your car';
   const destination = leg.to.name && leg.to.name !== 'END' ? leg.to.name : 'the stop';
   return `Walk to ${destination}`;
 }
@@ -87,7 +88,7 @@ function walkLegDetail(leg: TransitLeg): string {
   return parts.join(' · ');
 }
 
-function TransitTimeline({ itinerary }: { itinerary: TransitItinerary }) {
+function TransitTimeline({ itinerary, pickup }: { itinerary: TransitItinerary; pickup?: Place }) {
   const rows: ReactNode[] = [];
   itinerary.legs.forEach((leg, index) => {
     if (index > 0) {
@@ -123,7 +124,7 @@ function TransitTimeline({ itinerary }: { itinerary: TransitItinerary }) {
           <div className="timeline-row">
             <span className="timeline-time">{formatClock(leg.startTime)}</span>
             <span className="timeline-title">
-              {isWalk ? walkLegTitle(leg, index, itinerary.legs.length) : transitLegTitle(leg)}
+              {isWalk ? walkLegTitle(leg, index, itinerary.legs.length, pickup) : transitLegTitle(leg)}
             </span>
           </div>
           <p className="timeline-detail">{isWalk ? walkLegDetail(leg) : transitLegDetail(leg)}</p>
@@ -233,6 +234,7 @@ function TransitDetail({
   if (!option.itinerary) return null;
   const transitLegs = option.itinerary.legs.filter((leg) => leg.mode !== 'WALK');
   const hasLive = transitLegs.some((leg) => leg.realTime);
+  const destination = option.pickup ?? car;
 
   return (
     <div className="option-detail">
@@ -244,12 +246,21 @@ function TransitDetail({
         <span className="detail-caption">Check before you set off</span>
       </div>
 
-      <TransitTimeline itinerary={option.itinerary} />
+      {option.pickup ? (
+        <div className="pickup-box">
+          <Flag size={17} aria-hidden="true" />
+          <p>
+            Lyn can pick you up at <strong>{option.pickup.name}</strong>.
+          </p>
+        </div>
+      ) : null}
+
+      <TransitTimeline itinerary={option.itinerary} pickup={option.pickup} />
 
       <div className="detail-actions">
         <a
           className="action-button"
-          href={googleDirectionsUrl(landing, car, 'transit')}
+          href={googleDirectionsUrl(landing, destination, 'transit')}
           target="_blank"
           rel="noopener noreferrer"
         >
