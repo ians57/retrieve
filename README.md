@@ -81,6 +81,8 @@ When a bus or train route has a long wait at a station, the app also shows a **t
 
 Options are listed in this order: same-day routes back to your car, a taxi, other return options such as a pickup point or walk, then next-day routes.
 
+Press **More routes** to check less obvious journeys. It asks for more journeys, up to 5 changes and a wider time limit. It also searches 30 minutes later. Each press checks a later pair of times.
+
 When no bus or train option reaches your car on the same day, the app tries a train + taxi, then a taxi, then a same-day route to your pickup point.
 
 No API keys are needed.
