@@ -10,8 +10,9 @@ import { WingIcon } from './components/WingIcon';
 import { CONTACT_URL, SOURCE_URL } from './lib/contact';
 import { nextQuarterHour, toLocalDateTimeInput } from './lib/format';
 import { detectCurrency, haversineMeters, isCurrency, isPlaceLike } from './lib/geo';
-import { buildOptions } from './lib/plan';
-import { fetchRoadRoutes } from './services/osrm';
+import { buildOptions, findTaxiStationCandidates } from './lib/plan';
+import type { TaxiTail } from './lib/plan';
+import { fetchDrivingRoute, fetchRoadRoutes } from './services/osrm';
 import type { RoadRoutesResult } from './services/osrm';
 import { planTransit } from './services/transitous';
 
@@ -199,9 +200,28 @@ export default function App() {
         roads = { drive: null, walk: null, driveError: message, walkError: message };
       }
 
+      let taxiTails: TaxiTail[] = [];
+      const stationCandidates = findTaxiStationCandidates(transit)
+        .sort(
+          (a, b) =>
+            haversineMeters(a.place.lat, a.place.lon, to.lat, to.lon) -
+            haversineMeters(b.place.lat, b.place.lon, to.lat, to.lon),
+        )
+        .slice(0, 2);
+      if (stationCandidates.length > 0) {
+        const drives = await Promise.all(
+          stationCandidates.map((candidate) => fetchDrivingRoute(candidate.place, to)),
+        );
+        if (seq !== requestSeq.current) return;
+        taxiTails = stationCandidates
+          .map((candidate, index) => ({ candidate, drive: drives[index] }))
+          .filter((item): item is TaxiTail => item.drive !== null && item.drive.duration < item.candidate.waitSec);
+      }
+
       const { options, pickId } = buildOptions({
         requestedAt,
         transit,
+        taxiTails,
         pickup: pickupPoint,
         pickupTransit,
         drive: roads.drive,
