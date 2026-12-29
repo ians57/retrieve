@@ -105,6 +105,8 @@ export type TravelOption = {
   segments: RouteSegment[];
   itinerary?: TransitItinerary;
   road?: RoadRoute;
+  /** Set when this route ends at a pickup point instead of the car. */
+  pickup?: Place;
   tag?: 'Our pick' | 'Fastest' | 'Cheapest';
 };
 
@@ -118,6 +120,7 @@ export type PlanResult = {
   transitError?: string;
   taxiError?: string;
   walkError?: string;
+  pickupError?: string;
   sameSpot?: boolean;
 };
 

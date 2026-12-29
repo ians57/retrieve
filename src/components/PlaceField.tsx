@@ -7,7 +7,7 @@ import { reverseGeocode, searchPlaces } from '../services/photon';
 type PlaceFieldProps = {
   id: string;
   label: string;
-  tone: 'landing' | 'car';
+  tone: 'landing' | 'car' | 'pickup';
   icon: ReactNode;
   value: Place | null;
   onChange: (place: Place | null) => void;
@@ -224,7 +224,13 @@ export function PlaceField({ id, label, tone, icon, value, onChange, placeholder
               className="locate-button"
               onClick={handleLocate}
               disabled={locating}
-              aria-label={tone === 'landing' ? 'Use my current location as my landing spot' : 'Use my current location for my car'}
+              aria-label={
+                tone === 'landing'
+                  ? 'Use my current location as my landing spot'
+                  : tone === 'car'
+                    ? 'Use my current location for my car'
+                    : 'Use my current location for the pickup point'
+              }
               title="Use my current location"
             >
               {locating ? (

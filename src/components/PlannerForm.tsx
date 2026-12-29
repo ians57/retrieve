@@ -1,4 +1,4 @@
-import { ArrowRight, Car, LoaderCircle } from 'lucide-react';
+import { ArrowRight, Car, Flag, LoaderCircle } from 'lucide-react';
 import type { Place } from '../types';
 import { toLocalDateTimeInput } from '../lib/format';
 import { PlaceField } from './PlaceField';
@@ -9,8 +9,10 @@ type DepartureMode = 'now' | 'later';
 type PlannerFormProps = {
   landing: Place | null;
   car: Place | null;
+  pickup: Place | null;
   onLandingChange: (place: Place | null) => void;
   onCarChange: (place: Place | null) => void;
+  onPickupChange: (place: Place | null) => void;
   departureMode: DepartureMode;
   onDepartureModeChange: (mode: DepartureMode) => void;
   departureTime: string;
@@ -23,8 +25,10 @@ type PlannerFormProps = {
 export function PlannerForm({
   landing,
   car,
+  pickup,
   onLandingChange,
   onCarChange,
+  onPickupChange,
   departureMode,
   onDepartureModeChange,
   departureTime,
@@ -70,6 +74,16 @@ export function PlannerForm({
           onChange={onCarChange}
           placeholder="Search for your car park"
           aside="Saved for next time"
+        />
+        <PlaceField
+          id="pickup-field"
+          label="Lyn can pick me up at"
+          tone="pickup"
+          icon={<Flag size={17} strokeWidth={2.3} />}
+          value={pickup}
+          onChange={onPickupChange}
+          placeholder="Search for a station or place (optional)"
+          aside="Optional"
         />
       </div>
 

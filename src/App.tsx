@@ -19,6 +19,7 @@ type Status = 'idle' | 'loading' | 'done' | 'error';
 type DepartureMode = 'now' | 'later';
 
 const STORAGE_CAR = 'retrieve.car.v1';
+const STORAGE_PICKUP = 'retrieve.pickup.v1';
 const STORAGE_CURRENCY = 'retrieve.currency.v1';
 
 const EXAMPLE_LANDING: Place = {
@@ -39,16 +40,24 @@ const EXAMPLE_CAR: Place = {
   source: 'example',
 };
 
-function loadSavedCar(): Place | null {
+function loadSavedPlace(key: string): Place | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_CAR);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (isPlaceLike(parsed)) return { ...parsed, source: 'saved' };
   } catch {
-    // Storage can be blocked or contain old data. Start with an empty car field.
+    // Storage can be blocked or contain old data. Start with an empty field.
   }
   return null;
+}
+
+function loadSavedCar(): Place | null {
+  return loadSavedPlace(STORAGE_CAR);
+}
+
+function loadSavedPickup(): Place | null {
+  return loadSavedPlace(STORAGE_PICKUP);
 }
 
 function loadSavedCurrency(): Currency {
@@ -72,6 +81,7 @@ function prefersReducedMotion(): boolean {
 export default function App() {
   const [landing, setLanding] = useState<Place | null>(null);
   const [car, setCar] = useState<Place | null>(loadSavedCar);
+  const [pickup, setPickup] = useState<Place | null>(loadSavedPickup);
   const [currency, setCurrency] = useState<Currency>(loadSavedCurrency);
   const [departureMode, setDepartureMode] = useState<DepartureMode>('now');
   const [departureTime, setDepartureTime] = useState<string>(() => toLocalDateTimeInput(nextQuarterHour()));
@@ -102,6 +112,18 @@ export default function App() {
 
   useEffect(() => {
     try {
+      if (pickup) {
+        window.localStorage.setItem(STORAGE_PICKUP, JSON.stringify(pickup));
+      } else {
+        window.localStorage.removeItem(STORAGE_PICKUP);
+      }
+    } catch {
+      // Storage is optional.
+    }
+  }, [pickup]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(STORAGE_CURRENCY, currency);
     } catch {
       // Storage is optional.
@@ -117,7 +139,7 @@ export default function App() {
     setFormError(null);
   }, []);
 
-  const executePlan = useCallback(async (from: Place, to: Place, requestedAt: Date) => {
+  const executePlan = useCallback(async (from: Place, to: Place, requestedAt: Date, pickupPoint: Place | null = null) => {
     const seq = ++requestSeq.current;
     setStatus('loading');
     setResult(null);
@@ -138,9 +160,10 @@ export default function App() {
         return;
       }
 
-      const [transitSettled, roadsSettled] = await Promise.allSettled([
+      const [transitSettled, roadsSettled, pickupSettled] = await Promise.allSettled([
         planTransit(from, to, requestedAt),
         fetchRoadRoutes(from, to),
+        pickupPoint ? planTransit(from, pickupPoint, requestedAt) : Promise.resolve<TransitItinerary[]>([]),
       ]);
       if (seq !== requestSeq.current) return;
 
@@ -155,6 +178,19 @@ export default function App() {
         transitError = errorText(transitSettled.reason, 'The public transport planner could not answer just now.');
       }
 
+      let pickupTransit: TransitItinerary[] = [];
+      let pickupError: string | undefined;
+      if (pickupPoint) {
+        if (pickupSettled.status === 'fulfilled') {
+          pickupTransit = pickupSettled.value;
+        } else {
+          pickupError = errorText(
+            pickupSettled.reason,
+            'The public transport planner could not answer for the pickup point just now.',
+          );
+        }
+      }
+
       let roads: RoadRoutesResult;
       if (roadsSettled.status === 'fulfilled') {
         roads = roadsSettled.value;
@@ -166,6 +202,8 @@ export default function App() {
       const { options, pickId } = buildOptions({
         requestedAt,
         transit,
+        pickup: pickupPoint,
+        pickupTransit,
         drive: roads.drive,
         foot: roads.walk,
       });
@@ -178,6 +216,7 @@ export default function App() {
         ...(transitError ? { transitError } : {}),
         ...(roads.driveError ? { taxiError: roads.driveError } : {}),
         ...(roads.walkError ? { walkError: roads.walkError } : {}),
+        ...(pickupError ? { pickupError } : {}),
       };
 
       setResult(planResult);
@@ -198,6 +237,11 @@ export default function App() {
 
   const handleCarChange = (place: Place | null) => {
     setCar(place);
+    clearPlan();
+  };
+
+  const handlePickupChange = (place: Place | null) => {
+    setPickup(place);
     clearPlan();
   };
 
@@ -235,7 +279,7 @@ export default function App() {
         return;
       }
     }
-    void executePlan(landing, car, requestedAt);
+    void executePlan(landing, car, requestedAt, pickup);
   };
 
   const handleSelect = useCallback((id: string) => {
@@ -248,7 +292,7 @@ export default function App() {
     setCar(EXAMPLE_CAR);
     setDepartureMode('now');
     setFormError(null);
-    void executePlan(EXAMPLE_LANDING, EXAMPLE_CAR, requestedAt);
+    void executePlan(EXAMPLE_LANDING, EXAMPLE_CAR, requestedAt, null);
   };
 
   const scrollToTop = () => {
@@ -331,8 +375,10 @@ export default function App() {
             <PlannerForm
               landing={landing}
               car={car}
+              pickup={pickup}
               onLandingChange={handleLandingChange}
               onCarChange={handleCarChange}
+              onPickupChange={handlePickupChange}
               departureMode={departureMode}
               onDepartureModeChange={handleDepartureModeChange}
               departureTime={departureTime}
@@ -391,7 +437,7 @@ export default function App() {
         </div>
 
         <section className="map-panel" ref={mapPanelRef} aria-label="Journey map">
-          <MapStage landing={landing} car={car} option={selectedOption} onTryExample={handleTryExample} />
+          <MapStage landing={landing} car={car} pickup={pickup} option={selectedOption} onTryExample={handleTryExample} />
         </section>
       </div>
 
