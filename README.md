@@ -14,7 +14,7 @@ Set where you landed and where your car is. Retrieve compares:
 - bus, coach and train options, with live departures when operators provide them
 - a walking route
 
-The best option comes first. Tap any option to see its steps on a map and a timeline of legs. The car location is saved in the browser for the next flight.
+The best option comes first. Tap any option to see its steps on a map and a timeline of legs. Tap it again to collapse it. The car location is saved in the browser for the next flight.
 
 ## Install on your phone
 
@@ -66,7 +66,7 @@ This is a front end only. The browser calls public, key-free services directly:
 | Place search and GPS reverse geocoding | [Photon](https://photon.komoot.io/) | Search runs after you stop typing, not on every key press. |
 | Driving routes (taxi) | [OSRM demo server](https://router.project-osrm.org/) | Requests are queued to at most one per second. |
 | Walking routes | [OSRM / FOSSGIS](https://routing.openstreetmap.de/) | Foot profile. |
-| Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested and shown. A 3-change journey is shown when it is quicker. |
+| Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested and shown, sorted by arrival time. A 3-change journey is shown when it is quicker. |
 | Map tiles | [OpenStreetMap](https://www.openstreetmap.org/) | Please follow the tile usage policy for any real traffic. |
 
 No API keys are needed.
@@ -118,7 +118,3 @@ The fare range is deliberately broad. It is calculated from driving distance and
 - Taxi booking and live taxi availability are not included. The taxi card links to a nearby taxi search in Google Maps and shows your landing coordinates to read to a driver.
 - Turn-by-turn navigation is not built in. The walking and transit cards link to Google Maps as an optional handoff.
 - This is a planning aid, not an emergency or navigation service. Check times and access rules before setting off.
-
-## Tech
-
-React, TypeScript, Vite, Leaflet, Lucide icons, Bricolage Grotesque and DM Sans, all bundled locally. The installable app shell uses a web app manifest and a small generated service worker.
