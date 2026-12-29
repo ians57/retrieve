@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { Currency, Place, PlanResult, TravelOption } from '../types';
 import { formatClock, formatDistance, formatDuration, formatMoney, pluralize, waitNote } from '../lib/format';
-import { estimateTaxiFare, transitGroup } from '../lib/plan';
+import { estimateTaxiFare, getShortLineCode, modeNoun, transitGroup } from '../lib/plan';
 import { buildRouteReport } from '../lib/report';
 import { OptionDetail } from './OptionDetail';
 
@@ -78,6 +78,26 @@ function optionSub(option: TravelOption, requestedAt: string, currency: Currency
   const arrival = new Date(Date.parse(requestedAt) + option.durationSec * 1000);
   const distance = formatDistance(option.distanceMeters);
   return `Arrive about ${formatClock(arrival)}${distance ? ` · ${distance}` : ''}`;
+}
+
+/** First step from the landing spot, so a collapsed card shows the walk or bus to the first stop. */
+function firstLegText(option: TravelOption): string {
+  if (option.kind !== 'transit') return '';
+  const leg = option.itinerary?.legs[0];
+  if (!leg) return '';
+  const time = formatClock(leg.startTime);
+
+  if (leg.mode === 'WALK') {
+    const stop = leg.to.name && leg.to.name !== 'END' ? leg.to.name : 'the first stop';
+    const distance = formatDistance(leg.distance);
+    return `${time} Walk ${formatDuration(leg.duration)} to ${stop}${distance ? ` (${distance})` : ''}`;
+  }
+
+  const code = getShortLineCode(leg);
+  const vehicle = `${modeNoun(leg.mode)}${code ? ` ${code}` : ''}`;
+  const from = leg.from.name && leg.from.name !== 'START' ? ` from ${leg.from.name}` : '';
+  const destination = (leg.headsign || leg.tripTo?.name || leg.to.name || '').trim();
+  return `${time} ${vehicle}${from}${destination ? ` towards ${destination}` : ''}`;
 }
 
 function optionNotes(option: TravelOption): Note[] {
@@ -165,10 +185,11 @@ function OptionCard({
 }: OptionCardProps) {
   const sub = optionSub(option, requestedAt, currency);
   const notes = optionNotes(option);
+  const firstLeg = firstLegText(option);
   const expandLabel = option.kind === 'transit' ? 'Show steps' : option.kind === 'taxi' ? 'Show taxi details' : 'Show route';
-  const ariaLabel = `${option.title}, ${formatDuration(option.durationSec)}, ${sub}${option.tag ? `. ${option.tag}` : ''}. ${
-    selected ? 'Details shown.' : 'Show details.'
-  }`;
+  const ariaLabel = `${option.title}, ${formatDuration(option.durationSec)}, ${sub}${option.tag ? `. ${option.tag}` : ''}.${
+    firstLeg ? ` First leg: ${firstLeg}.` : ''
+  } ${selected ? 'Details shown.' : 'Show details.'}`;
 
   return (
     <article className={`option${selected ? ' is-selected' : ''}${option.tag === 'Our pick' ? ' is-pick' : ''}`}>
@@ -221,6 +242,13 @@ function OptionCard({
             </span>
           ))}
         </span>
+
+        {!selected && firstLeg ? (
+          <span className="option-first-leg">
+            <span className="option-first-leg-label">First leg</span>
+            <span>{firstLeg}</span>
+          </span>
+        ) : null}
 
         {notes.length > 0 ? (
           <span className="option-notes">
