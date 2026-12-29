@@ -1,4 +1,4 @@
-export type PlaceSource = 'search' | 'gps' | 'example' | 'saved';
+export type PlaceSource = 'search' | 'gps' | 'example' | 'saved' | 'transit';
 
 export type Place = {
   id: string;
@@ -107,6 +107,8 @@ export type TravelOption = {
   road?: RoadRoute;
   /** Set when this route ends at a pickup point instead of the car. */
   pickup?: Place;
+  /** Set when the route takes a taxi from a station to the car. */
+  taxiTail?: { station: Place; drive: RoadRoute };
   tag?: 'Our pick' | 'Fastest' | 'Cheapest';
 };
 

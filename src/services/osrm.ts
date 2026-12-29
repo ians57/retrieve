@@ -122,6 +122,15 @@ async function requestRoute(profile: RoadProfile, from: Place, to: Place, withSt
   return route;
 }
 
+/** Fetch a driving route, for example a taxi from a station. Return null when unavailable. */
+export async function fetchDrivingRoute(from: Place, to: Place): Promise<RoadRoute | null> {
+  try {
+    return await requestRoute('driving', from, to, false);
+  } catch {
+    return null;
+  }
+}
+
 /** Fetch the driving and walking routes one after the other. One failure does not block the other. */
 export async function fetchRoadRoutes(from: Place, to: Place): Promise<RoadRoutesResult> {
   let drive: RoadRoute | null = null;

@@ -51,6 +51,62 @@
   color: #8a3b0a;
 }
 
+/* Taxi chip on a route that takes a taxi from a station. */
+.note-chip--taxi {
+  background: #122826;
+  color: #ffffff;
+}
+
+.taxi-tail-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #f0f4f0;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.taxi-tail-box > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.taxi-tail-box strong {
+  display: block;
+  font-weight: 700;
+}
+
+.taxi-tail-box p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+}
+
+.taxi-tail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--orange-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.taxi-tail-link:hover {
+  color: var(--ink);
+}
+
+.taxi-tail-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
 .pickup-box {
   display: flex;
   align-items: flex-start;
