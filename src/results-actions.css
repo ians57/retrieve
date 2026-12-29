@@ -14,6 +14,12 @@
   text-decoration: none;
 }
 
+/* Third place field for the optional Lyn pickup point. */
+.place-token--pickup {
+  background: #f3a04d;
+  color: #122826;
+}
+
 /* First leg from the landing spot on a collapsed transit card. */
 .option-first-leg {
   display: flex;
@@ -37,6 +43,38 @@
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* Lyn pickup chip on a route that ends at the pickup point. */
+.note-chip--pickup {
+  background: #fde8d2;
+  color: #8a3b0a;
+}
+
+.pickup-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: #fff1e1;
+  color: #7c3d0c;
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+.pickup-box svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.pickup-box p {
+  margin: 0;
+}
+
+.map-pin--pickup {
+  background: #b4470d;
 }
 
 /* Link on each UK and Ireland bus leg to a bustimes.org search. */

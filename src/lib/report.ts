@@ -126,6 +126,7 @@ function chosenOptionLines(option: TravelOption, requestedAt: string, currency: 
     lines.push(
       `  - Leave ${formatClock(itinerary.startTime)} · arrive ${formatClock(itinerary.endTime)} · ${changes}`,
     );
+    if (option.pickup) lines.push(`  - Lyn pickup at: ${placeLine(option.pickup)}`);
     lines.push('  - Steps:');
     for (const leg of itinerary.legs) lines.push(`    - ${legLine(leg)}`);
   } else {
@@ -187,6 +188,7 @@ export function buildRouteReport({
     '',
     `- Landing (start): ${placeLine(landing)}`,
     `- Car (destination): ${placeLine(car)}`,
+    ...(option.pickup ? [`- Lyn pickup point: ${placeLine(option.pickup)}`] : []),
     `- Requested departure: ${formatRequestedAt(result.requestedAt)}`,
     `- Trip type: ${isExample ? 'Example trip' : 'User-entered places'}`,
     `- Currency for taxi guide: ${currency}`,
