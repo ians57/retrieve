@@ -1,1 +1,334 @@
-PLACEHOLDER_CSS
+.results-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.results-actions .refresh-button {
+  margin-top: 0;
+}
+
+.report-button {
+  text-decoration: none;
+}
+
+/* Third place field for the optional Lyn pickup point. */
+.place-token--pickup {
+  background: #f3a04d;
+  color: #122826;
+}
+
+/* First leg from the landing spot on a collapsed transit card. */
+.option-first-leg {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #f4f7f4;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.option-first-leg-label {
+  flex: none;
+  color: var(--ink);
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Lyn pickup chip on a route that ends at the pickup point. */
+.note-chip--pickup {
+  background: #fde8d2;
+  color: #8a3b0a;
+}
+
+/* Taxi chip on a route that takes a taxi from a station. */
+.note-chip--taxi {
+  background: #122826;
+  color: #ffffff;
+}
+
+/* A route that still needs a taxi from a station is secondary: the pilot often
+   covers that last leg, so these cards stay visually quieter. */
+.option--taxi-tail {
+  border-style: dashed;
+  background: #f4f7f4;
+}
+
+.option--taxi-tail .option-mode {
+  opacity: 0.78;
+}
+
+.option--taxi-tail .option-first-leg {
+  background: #edf2ed;
+}
+
+.taxi-tail-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #f0f4f0;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.taxi-tail-box > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.taxi-tail-box strong {
+  display: block;
+  font-weight: 700;
+}
+
+.taxi-tail-box p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+}
+
+.taxi-tail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--orange-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.taxi-tail-link:hover {
+  color: var(--ink);
+}
+
+.taxi-tail-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.pickup-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: #fff1e1;
+  color: #7c3d0c;
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+.pickup-box svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.pickup-box p {
+  margin: 0;
+}
+
+.map-pin--pickup {
+  background: #b4470d;
+}
+
+/* Place the landing and car pins by clicking on the map. */
+.placeholder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-pick-tools {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 710;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+}
+
+.map-pick-tools.is-active {
+  padding: 8px 10px;
+  border: 1px solid rgba(18, 40, 38, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px -18px rgba(18, 40, 38, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.map-pick-button,
+.map-pick-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 1px solid rgba(18, 40, 38, 0.2);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -14px rgba(18, 40, 38, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.map-pick-button:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.map-pick-button:focus-visible,
+.map-pick-cancel:focus-visible {
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.map-pick-hint {
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.map-pick-cancel {
+  flex: none;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.map-pick-cancel:hover {
+  border-color: #0b1c1a;
+  background: #0b1c1a;
+}
+
+.map-canvas.is-picking,
+.map-canvas.is-picking .leaflet-interactive {
+  cursor: crosshair;
+}
+
+@media (max-width: 599px) {
+  .map-pick-tools {
+    top: 10px;
+    right: 10px;
+    max-width: calc(100% - 20px);
+  }
+
+  .map-pick-button,
+  .map-pick-cancel {
+    padding: 6px 9px;
+    font-size: 0.7rem;
+  }
+
+  .map-pick-hint {
+    font-size: 0.7rem;
+  }
+}
+
+/* More routes button under the options list. */
+.more-routes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  text-align: center;
+}
+
+.more-routes-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.more-routes-button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.more-routes-button:disabled {
+  cursor: progress;
+  color: var(--ink-soft);
+}
+
+.more-routes-button:focus-visible {
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.more-routes-hint {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* Link on each UK and Ireland bus leg to a bustimes.org search. */
+.timeline-bustimes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  color: var(--orange-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.timeline-bustimes:hover {
+  color: var(--ink);
+}
+
+.timeline-bustimes:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.timeline-bustimes svg {
+  flex: none;
+}
