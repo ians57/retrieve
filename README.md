@@ -100,7 +100,7 @@ The app is hosted with Freebuff Sites at https://retrieve-rlxynw.freebuff.site.
 
 ## Taxi fare guide
 
-The fare range is deliberately broad. It is calculated from driving distance and time using a simple per-currency model. It is not a quote. Licensed fares vary by council, time of day, and the model excludes tolls, waiting time and extra charges. Currency can be changed on the taxi card and is remembered.
+The fare range is deliberately broad. It is calculated from driving distance and time using a simple per-currency model. It is not a quote. Licensed fares vary by council and time of day, and the model excludes tolls, waiting time and extra charges. Currency can be changed on the taxi card and is remembered.
 
 ## Privacy
 
