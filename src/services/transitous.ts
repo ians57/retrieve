@@ -29,7 +29,7 @@ function signature(itinerary: TransitItinerary): string {
 
 /**
  * Plan a public transport journey from the landing spot to the car.
- * Returns up to three useful itineraries, sorted by departure time.
+ * Returns up to four useful itineraries, sorted by departure time.
  */
 export async function planTransit(from: Place, to: Place, departAt: Date): Promise<TransitItinerary[]> {
   const params = new URLSearchParams({
@@ -82,16 +82,22 @@ export async function planTransit(from: Place, to: Place, departAt: Date): Promi
   const usable = itineraries.filter(isUsable);
   if (usable.length === 0) return [];
 
-  // Keep simple journeys first. Only fall back to 3-transfer options when nothing simpler exists.
-  const simple = usable.filter((itinerary) => (itinerary.transfers ?? 0) <= 2);
-  const pool = simple.length > 0 ? simple : usable;
-
   // A long, convoluted detour is not a useful alternative to the best journey.
-  const bestDuration = Math.min(...pool.map((itinerary) => itinerary.duration));
-  const good = pool.filter((itinerary) => itinerary.duration <= bestDuration * 1.6 + 10 * 60);
+  const bestDuration = Math.min(...usable.map((itinerary) => itinerary.duration));
+  const withinReach = usable.filter((itinerary) => itinerary.duration <= bestDuration * 1.6 + 10 * 60);
+
+  // Show a 3-change journey when it is quicker than the best journey with fewer changes.
+  // The timeline starts at the landing spot, so the pilot can judge the walk or bus to the first stop.
+  const simpleDurations = withinReach
+    .filter((itinerary) => (itinerary.transfers ?? 0) <= 2)
+    .map((itinerary) => itinerary.duration);
+  const bestSimpleDuration = simpleDurations.length > 0 ? Math.min(...simpleDurations) : Infinity;
+  const pool = withinReach.filter(
+    (itinerary) => (itinerary.transfers ?? 0) <= 2 || itinerary.duration < bestSimpleDuration,
+  );
 
   const seen = new Set<string>();
-  const unique = good.filter((itinerary) => {
+  const unique = pool.filter((itinerary) => {
     const key = signature(itinerary);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -99,5 +105,5 @@ export async function planTransit(from: Place, to: Place, departAt: Date): Promi
   });
 
   unique.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
-  return unique.slice(0, 3);
+  return unique.slice(0, 4);
 }
