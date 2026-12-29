@@ -27,7 +27,7 @@ Replace this line with the route or decision you expected, and why.
 - Option:
 - Tag:
 - Duration:
-- Summary:
+- Details:
 
 ## Other options shown
 

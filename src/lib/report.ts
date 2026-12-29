@@ -27,14 +27,13 @@ export type RouteReport = {
   url: string;
 };
 
-const REQUESTED_FORMAT = new Intl.DateTimeFormat('en-GB', {
+const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
-  timeZoneName: 'short',
 });
 
 function oneLine(value: string | null | undefined): string {
@@ -49,14 +48,21 @@ function shorten(value: string, max: number): string {
 function formatRequestedAt(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return REQUESTED_FORMAT.format(date);
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  const zone = `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  return `${DATE_FORMAT.format(date)} (${zone})`;
 }
 
 function placeLine(place: Place): string {
   const name = oneLine(place.name || place.label || 'Unknown place');
   const label = oneLine(place.label);
-  const detail = label && label !== name ? ` — ${label}` : '';
-  return `${name}${detail} (${formatPlaceCoords(place)})`;
+  let text = name;
+  if (label && label !== name) {
+    text = label.startsWith(name) ? label : `${name} — ${label}`;
+  }
+  return `${text} (${formatPlaceCoords(place)})`;
 }
 
 function optionSummary(option: TravelOption, requestedAt: string, currency: Currency): string {
@@ -100,29 +106,33 @@ function legLine(leg: TransitLeg): string {
 }
 
 function chosenOptionLines(option: TravelOption, requestedAt: string, currency: Currency): string[] {
-  const lines = [`- Option: ${oneLine(option.title)}`];
-  lines.push(`- Tag: ${option.tag ?? 'none'}`);
-  lines.push(`- Duration: ${formatDuration(option.durationSec)}`);
-  lines.push(`- Summary: ${optionSummary(option, requestedAt, currency)}`);
+  const lines = [
+    `- Option: ${oneLine(option.title)}`,
+    `- Tag: ${option.tag ?? 'none'}`,
+    `- Duration: ${formatDuration(option.durationSec)}`,
+    '- Details:',
+  ];
 
   if (option.kind === 'taxi') {
     const fare = estimateTaxiFare(option.distanceMeters ?? 0, option.durationSec, currency);
     const distance = formatDistance(option.distanceMeters);
     lines.push(
-      `- Guide fare: ${formatMoney(fare.min, currency)}–${formatMoney(fare.max, currency)} (${currency}), rough guide only`,
+      `  - Guide fare: ${formatMoney(fare.min, currency)}–${formatMoney(fare.max, currency)} (${currency}), rough guide only`,
     );
-    lines.push(`- Drive: ${distance || 'distance unknown'} · ${formatDuration(option.durationSec)}`);
+    lines.push(`  - Drive: ${distance || 'distance unknown'} · ${formatDuration(option.durationSec)}`);
   } else if (option.kind === 'transit' && option.itinerary) {
     const itinerary = option.itinerary;
     const changes = itinerary.transfers === 0 ? 'direct' : pluralize(itinerary.transfers, 'change');
     lines.push(
-      `- Leave ${formatClock(itinerary.startTime)} · arrive ${formatClock(itinerary.endTime)} · ${changes}`,
+      `  - Leave ${formatClock(itinerary.startTime)} · arrive ${formatClock(itinerary.endTime)} · ${changes}`,
     );
-    lines.push('- Steps:');
-    for (const leg of itinerary.legs) lines.push(`  - ${legLine(leg)}`);
+    lines.push('  - Steps:');
+    for (const leg of itinerary.legs) lines.push(`    - ${legLine(leg)}`);
   } else {
     const distance = formatDistance(option.distanceMeters);
-    lines.push(`- Walk: ${distance || 'distance unknown'} · ${formatDuration(option.durationSec)}`);
+    const arrival = new Date(Date.parse(requestedAt) + option.durationSec * 1000);
+    const arrivalText = Number.isNaN(arrival.getTime()) ? '' : ` · arrive about ${formatClock(arrival)}`;
+    lines.push(`  - Walk: ${distance || 'distance unknown'}${arrivalText}`);
   }
 
   return lines;
