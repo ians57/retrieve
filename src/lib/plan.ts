@@ -227,6 +227,119 @@ function buildTransitOptions(
   });
 }
 
+export type TaxiStationCandidate = {
+  place: Place;
+  itineraryIndex: number;
+  legIndex: number;
+  waitSec: number;
+};
+
+export type TaxiTail = {
+  candidate: TaxiStationCandidate;
+  drive: RoadRoute;
+};
+
+/** Find stations where a transit route waits a long time before the next leg. */
+export function findTaxiStationCandidates(
+  itineraries: TransitItinerary[],
+  minWaitSec = 90 * 60,
+): TaxiStationCandidate[] {
+  const candidates: TaxiStationCandidate[] = [];
+  const seen = new Set<string>();
+
+  itineraries.forEach((itinerary, itineraryIndex) => {
+    itinerary.legs.forEach((leg, legIndex) => {
+      if (leg.mode === 'WALK') return;
+      const nextTransit = itinerary.legs.slice(legIndex + 1).find((next) => next.mode !== 'WALK');
+      if (!nextTransit) return;
+      const endMs = Date.parse(leg.endTime);
+      const nextMs = Date.parse(nextTransit.startTime);
+      if (!Number.isFinite(endMs) || !Number.isFinite(nextMs)) return;
+      const waitSec = (nextMs - endMs) / 1000;
+      if (waitSec < minWaitSec) return;
+      const stop = leg.to;
+      if (!stop.name || stop.name === 'END' || !Number.isFinite(stop.lat) || !Number.isFinite(stop.lon)) return;
+      const key = stop.stopId || `${stop.name}:${stop.lat.toFixed(4)},${stop.lon.toFixed(4)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      candidates.push({
+        place: {
+          id: `station-${key}`,
+          name: stop.name,
+          label: stop.name,
+          lat: stop.lat,
+          lon: stop.lon,
+          source: 'transit',
+        },
+        itineraryIndex,
+        legIndex,
+        waitSec,
+      });
+    });
+  });
+
+  return candidates;
+}
+
+function buildTaxiTailOptions(
+  taxiTails: TaxiTail[],
+  itineraries: TransitItinerary[],
+  requestedAt: Date,
+): TravelOption[] {
+  const options: TravelOption[] = [];
+  taxiTails.forEach(({ candidate, drive }, index) => {
+    const itinerary = itineraries[candidate.itineraryIndex];
+    if (!itinerary) return;
+    const id = `taxi-tail-${index}`;
+    const legs = itinerary.legs.slice(0, candidate.legIndex + 1);
+    const transitLegs = legs.filter((leg) => leg.mode !== 'WALK');
+    const walkLegs = legs.filter((leg) => leg.mode === 'WALK');
+    const walkingSec = walkLegs.reduce((sum, leg) => sum + legDurationSec(leg), 0);
+    const walkingMeters = walkLegs.reduce((sum, leg) => sum + (leg.distance ?? 0), 0);
+    const startMs = Date.parse(legs[0].startTime);
+    const stationMs = Date.parse(legs[legs.length - 1].endTime);
+    const waitSec = Number.isFinite(startMs) ? Math.max(0, (startMs - requestedAt.getTime()) / 1000) : 0;
+    const durationSec =
+      (Number.isFinite(stationMs) ? Math.max(0, (stationMs - startMs) / 1000) : 0) + drive.duration;
+    const arrivalMs = (Number.isFinite(stationMs) ? stationMs : requestedAt.getTime()) + drive.duration * 1000;
+    const baseTitle = transitTitle(transitLegs, false);
+
+    options.push({
+      id,
+      kind: 'transit',
+      title: `${baseTitle} to ${candidate.place.name} + taxi`,
+      durationSec,
+      effectiveDurationSec: durationSec + waitSec,
+      waitSec,
+      walkingSec,
+      walkingMeters,
+      segments: [
+        ...legs.map((leg, legIndex) => buildLegSegment(leg, id, legIndex)),
+        {
+          id: `${id}-taxi`,
+          kind: 'taxi',
+          label: `Taxi ${formatDuration(drive.duration)}`,
+          color: TAXI_STYLE.line,
+          dash: false,
+          durationSec: drive.duration,
+          coords: drive.coordinates,
+        },
+      ],
+      itinerary: {
+        ...itinerary,
+        id: `${id}-itinerary`,
+        duration: durationSec,
+        startTime: legs[0].startTime,
+        endTime: new Date(arrivalMs).toISOString(),
+        transfers: Math.max(0, transitLegs.length - 1),
+        legs,
+      },
+      taxiTail: { station: candidate.place, drive },
+    });
+  });
+  return options;
+}
+
 function buildTaxiOption(drive: RoadRoute): TravelOption {
   const id = 'taxi';
   return {
@@ -284,6 +397,7 @@ function buildWalkOption(foot: RoadRoute): TravelOption {
 type BuildOptionsInput = {
   requestedAt: Date;
   transit: TransitItinerary[];
+  taxiTails?: TaxiTail[];
   pickup?: Place | null;
   pickupTransit?: TransitItinerary[];
   drive: RoadRoute | null;
@@ -298,12 +412,14 @@ type BuildOptionsOutput = {
 export function buildOptions({
   requestedAt,
   transit,
+  taxiTails = [],
   pickup,
   pickupTransit = [],
   drive,
   foot,
 }: BuildOptionsInput): BuildOptionsOutput {
   const transitOptions = buildTransitOptions(transit, requestedAt);
+  const hybridOptions = buildTaxiTailOptions(taxiTails, transit, requestedAt);
   const pickupOptions = pickup ? buildTransitOptions(pickupTransit, requestedAt, 'pickup', pickup) : [];
   const taxi = drive ? buildTaxiOption(drive) : null;
   const walk = foot ? buildWalkOption(foot) : null;
@@ -314,6 +430,9 @@ export function buildOptions({
   const sameDayPickup = pickupOptions.find(
     (option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt),
   );
+  const sameDayHybrid = !hasSameDayCarTransit
+    ? hybridOptions.find((option) => option.itinerary && isSameLocalDay(option.itinerary.endTime, requestedAt))
+    : undefined;
 
   // If no bus or train option reaches the car the same day, a same-day route to
   // the pickup point is the best way home before we consider a taxi.
@@ -332,7 +451,7 @@ export function buildOptions({
 
   // Otherwise prefer public transport when it gets you back within a reasonable time of a taxi.
   const transitWithinReach =
-    closeTaxiForOvernight || pickupForOvernight
+    closeTaxiForOvernight || pickupForOvernight || sameDayHybrid
       ? undefined
       : transitOptions.find((option) => {
           if (!taxi) return true;
@@ -347,15 +466,18 @@ export function buildOptions({
   const pick =
     pickupForOvernight ??
     closeTaxiForOvernight ??
+    sameDayHybrid ??
     transitWithinReach ??
     fallback ??
     transitOptions[0] ??
+    hybridOptions[0] ??
     pickupOptions[0] ??
     null;
   const pickId = pick?.id ?? null;
 
   const pool: TravelOption[] = [
     ...transitOptions,
+    ...hybridOptions,
     ...pickupOptions,
     ...(taxi ? [taxi] : []),
     ...(walk ? [walk] : []),
