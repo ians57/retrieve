@@ -129,6 +129,14 @@ function chosenOptionLines(option: TravelOption, requestedAt: string, currency: 
     if (option.pickup) lines.push(`  - Lyn pickup at: ${placeLine(option.pickup)}`);
     lines.push('  - Steps:');
     for (const leg of itinerary.legs) lines.push(`    - ${legLine(leg)}`);
+    if (option.taxiTail) {
+      const tail = option.taxiTail;
+      const fare = estimateTaxiFare(tail.drive.distance, tail.drive.duration, currency);
+      const distance = formatDistance(tail.drive.distance);
+      lines.push(
+        `  - Taxi from ${placeLine(tail.station)} to car: ${distance || 'distance unknown'} · ${formatDuration(tail.drive.duration)} · guide fare ${formatMoney(fare.min, currency)}–${formatMoney(fare.max, currency)} (${currency}), rough guide only`,
+      );
+    }
   } else {
     const distance = formatDistance(option.distanceMeters);
     const arrival = new Date(Date.parse(requestedAt) + option.durationSec * 1000);
