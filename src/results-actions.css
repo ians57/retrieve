@@ -227,6 +227,60 @@
   background: #0b1c1a;
 }
 
+/* Full screen map toggle. */
+.map-fullscreen {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  z-index: 710;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 1px solid rgba(18, 40, 38, 0.2);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -14px rgba(18, 40, 38, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.map-fullscreen:hover {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.map-fullscreen:focus-visible {
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+.map-panel.is-map-fullscreen {
+  z-index: 1000;
+}
+
+.map-frame.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 100vmax rgba(18, 40, 38, 0.55);
+}
+
+body.map-fullscreen-open {
+  overflow: hidden;
+}
+
 .map-canvas.is-picking,
 .map-canvas.is-picking .leaflet-interactive {
   cursor: crosshair;
@@ -246,6 +300,13 @@
   }
 
   .map-pick-hint {
+    font-size: 0.7rem;
+  }
+
+  .map-fullscreen {
+    top: 48px;
+    right: 10px;
+    padding: 6px 9px;
     font-size: 0.7rem;
   }
 }

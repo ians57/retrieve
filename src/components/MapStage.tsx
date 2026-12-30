@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { ArrowRight, BusFront, Car, CarTaxiFront, Footprints, MapPin } from 'lucide-react';
+import { ArrowRight, BusFront, Car, CarTaxiFront, Footprints, MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import type { Place, TravelOption } from '../types';
 import { formatDuration, waitNote } from '../lib/format';
 import { WingIcon } from './WingIcon';
@@ -138,6 +138,7 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const [ready, setReady] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [pickMode, setPickMode] = useState<'landing' | 'car' | null>(null);
   const pickModeRef = useRef<'landing' | 'car' | null>(null);
   const landingRef = useRef<Place | null>(landing);
@@ -157,6 +158,27 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
   useEffect(() => {
     pickModeRef.current = pickMode;
   }, [pickMode]);
+
+  // Expand the map over the whole page while full screen is on.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const panel = mapElRef.current?.closest('.map-panel');
+    panel?.classList.add('is-map-fullscreen');
+    document.body.classList.add('map-fullscreen-open');
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      panel?.classList.remove('is-map-fullscreen');
+      document.body.classList.remove('map-fullscreen-open');
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [fullscreen]);
+
+  useEffect(() => {
+    if (!mapVisible) setFullscreen(false);
+  }, [mapVisible]);
 
   useEffect(() => {
     if (!mapVisible) return;
@@ -290,7 +312,7 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
   const caption = captionFor(option, landing, car);
 
   return (
-    <div className="map-frame">
+    <div className={`map-frame${fullscreen ? ' is-fullscreen' : ''}`}>
       <div
         ref={mapElRef}
         className={`map-canvas${pickMode ? ' is-picking' : ''}`}
@@ -323,6 +345,17 @@ export function MapStage({ landing, car, pickup, option, onTryExample, onMapPick
           </>
         )}
       </div>
+
+      <button
+        type="button"
+        className="map-fullscreen"
+        aria-pressed={fullscreen}
+        aria-label={fullscreen ? 'Exit full screen map' : 'Show map in full screen'}
+        onClick={() => setFullscreen((current) => !current)}
+      >
+        {fullscreen ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}
+        {fullscreen ? 'Exit full screen' : 'Full screen'}
+      </button>
 
       {caption ? (
         <div className="map-caption">
