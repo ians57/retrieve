@@ -75,7 +75,7 @@ This is a front end only. The browser calls public, key-free services directly:
 | Bus, coach, rail, tram, metro and ferry | [Transitous](https://transitous.org/) (MOTIS API) | Up to four itineraries requested and shown, sorted by arrival time. A 3-change journey is shown when it is quicker. |
 | Map tiles | [OpenStreetMap](https://www.openstreetmap.org/) | Please follow the tile usage policy for any real traffic. |
 
-A bus leg in the UK or Ireland shows **Track on bustimes.org**. It opens a [bustimes.org](https://bustimes.org/) search for the bus number and operator in a new tab. The link is hidden for buses outside the UK and Ireland.
+A bus leg in the UK or Ireland shows **Open bus trip on bustimes.org**. The app looks up the exact trip with the [bustimes.org API](https://bustimes.org/api/) and opens its page in a new tab. If the trip cannot be found, the link falls back to a [bustimes.org](https://bustimes.org/) search for the bus number and operator. The link is hidden for buses outside the UK and Ireland. UK and Ireland bus result cards also show this link before you expand them.
 
 When a bus or train route has a long wait at a station, the app also shows a **train + taxi** option from that station to your car. If this route gets you back the same day, it can become the pick.
 
@@ -124,10 +124,10 @@ The fare range is deliberately broad. It is calculated from driving distance and
 - Your car location, optional pickup point and chosen currency are stored in `localStorage` on your device.
 - Your landing location is not saved.
 - Location access only happens when you press the crosshair button, and your browser asks for permission.
-- Requests to Photon, OSRM, Transitous and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.
+- Requests to Photon, OSRM, Transitous, bustimes.org and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.
 - The installed app caches its own app shell files on your device. It does not cache your searches or journeys.
 - **Report route** puts the trip places, coordinates and selected option into the GitHub issue link. GitHub receives them when you open the link. Remove anything private before submitting.
-- **Track on bustimes.org** opens a search with the bus number and operator. bustimes.org receives the request when you tap the link.
+- **Open bus trip on bustimes.org** looks up the trip with the bustimes.org API and opens its page, or a search if the trip is not found. bustimes.org receives these requests when you see or tap the link.
 
 ## Limits
 
