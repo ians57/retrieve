@@ -14,7 +14,7 @@ Set where you landed and where your car is. Retrieve compares:
 - bus, coach and train options, with live departures when operators provide them
 - a walking route
 
-You can add an optional pickup point, such as a station near home. Lyn can pick you up there. Retrieve then also plans bus and train routes to that point.
+You can add an optional alternative return location, such as a station near home. Lyn can pick you up there. Retrieve then also plans bus and train routes to that point. The On/Off switch beside the field includes or leaves out that location, so you can compare routes to your car alone.
 
 The best option comes first. Tap any option to see its steps on a map and a timeline of legs. Tap it again to collapse it. The car location is saved in the browser for the next flight.
 
@@ -125,7 +125,7 @@ The fare range is deliberately broad. It is calculated from driving distance and
 ## Privacy
 
 - There is no account, analytics or app server.
-- Your car location, optional pickup point and chosen currency are stored in `localStorage` on your device.
+- Your car location, optional alternative return location, its On/Off switch and chosen currency are stored in `localStorage` on your device.
 - Your landing location is not saved.
 - Location access only happens when you press the crosshair button, and your browser asks for permission.
 - Requests to Photon, OSRM, Transitous, bustimes.org and OpenStreetMap go directly from your browser to those services. Like any browser request, they include your IP address and the site address in the `Referer` header.

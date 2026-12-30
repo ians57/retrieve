@@ -13,6 +13,9 @@ type PlaceFieldProps = {
   onChange: (place: Place | null) => void;
   placeholder: string;
   aside?: string;
+  /** Optional on/off switch shown beside the label once a place is set. */
+  toggle?: { checked: boolean; onCheckedChange: (next: boolean) => void; label: string };
+  dimmed?: boolean;
 };
 
 type SearchState = 'idle' | 'searching' | 'done' | 'empty' | 'error';
@@ -24,7 +27,7 @@ function resultDetail(place: Place): string {
   return place.label;
 }
 
-export function PlaceField({ id, label, tone, icon, value, onChange, placeholder, aside }: PlaceFieldProps) {
+export function PlaceField({ id, label, tone, icon, value, onChange, placeholder, aside, toggle, dimmed }: PlaceFieldProps) {
   const [query, setQuery] = useState(value?.label ?? '');
   const [results, setResults] = useState<Place[]>([]);
   const [open, setOpen] = useState(false);
@@ -177,7 +180,7 @@ export function PlaceField({ id, label, tone, icon, value, onChange, placeholder
   };
 
   return (
-    <div className="place-field" onBlur={handleBlur}>
+    <div className={`place-field${dimmed ? ' is-off' : ''}`} onBlur={handleBlur}>
       <div className={`place-row place-row--${tone}`}>
         <span className={`place-token place-token--${tone}`} aria-hidden="true">
           {icon}
@@ -187,7 +190,23 @@ export function PlaceField({ id, label, tone, icon, value, onChange, placeholder
             <label className="place-label" htmlFor={id}>
               {label}
             </label>
-            {value && aside ? <span className="place-aside">{aside}</span> : null}
+            {value && toggle ? (
+              <button
+                type="button"
+                className="place-toggle"
+                role="switch"
+                aria-checked={toggle.checked}
+                aria-label={toggle.label}
+                onClick={() => toggle.onCheckedChange(!toggle.checked)}
+              >
+                <span className="place-toggle-track" aria-hidden="true">
+                  <span className="place-toggle-thumb" />
+                </span>
+                <span>{toggle.checked ? 'On' : 'Off'}</span>
+              </button>
+            ) : value && aside ? (
+              <span className="place-aside">{aside}</span>
+            ) : null}
           </div>
 
           <div className={`place-input-wrap${value ? ' has-value' : ''}`}>

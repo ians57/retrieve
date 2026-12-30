@@ -20,6 +20,71 @@
   color: #122826;
 }
 
+/* On/off switch for the alternative return location. */
+.place-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.place-toggle-track {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: #c9d5cc;
+  transition: background 0.15s ease;
+}
+
+.place-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(18, 40, 38, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.place-toggle[aria-checked='true'] {
+  color: var(--pine);
+}
+
+.place-toggle[aria-checked='true'] .place-toggle-track {
+  background: #1f6b4f;
+}
+
+.place-toggle[aria-checked='true'] .place-toggle-thumb {
+  transform: translateX(12px);
+}
+
+.place-toggle:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--orange-ink);
+  outline-offset: 2px;
+}
+
+/* The alternative return location is off: keep it visible but muted. */
+.place-field.is-off .place-token,
+.place-field.is-off .place-input-wrap {
+  opacity: 0.55;
+}
+
+.place-field.is-off .place-toggle {
+  opacity: 1;
+}
+
 /* First leg from the landing spot on a collapsed transit card. */
 .option-first-leg {
   display: flex;

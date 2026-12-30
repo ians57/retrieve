@@ -10,9 +10,11 @@ type PlannerFormProps = {
   landing: Place | null;
   car: Place | null;
   pickup: Place | null;
+  usePickup: boolean;
   onLandingChange: (place: Place | null) => void;
   onCarChange: (place: Place | null) => void;
   onPickupChange: (place: Place | null) => void;
+  onUsePickupChange: (next: boolean) => void;
   departureMode: DepartureMode;
   onDepartureModeChange: (mode: DepartureMode) => void;
   departureTime: string;
@@ -26,9 +28,11 @@ export function PlannerForm({
   landing,
   car,
   pickup,
+  usePickup,
   onLandingChange,
   onCarChange,
   onPickupChange,
+  onUsePickupChange,
   departureMode,
   onDepartureModeChange,
   departureTime,
@@ -84,6 +88,12 @@ export function PlannerForm({
           onChange={onPickupChange}
           placeholder="Search for a station or place (optional)"
           aside="Optional"
+          toggle={{
+            checked: usePickup,
+            onCheckedChange: onUsePickupChange,
+            label: 'Use alternative return location',
+          }}
+          dimmed={Boolean(pickup) && !usePickup}
         />
       </div>
 
