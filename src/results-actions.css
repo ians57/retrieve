@@ -305,8 +305,9 @@
   text-wrap: pretty;
 }
 
-/* Link on each UK and Ireland bus leg to a bustimes.org search. */
-.timeline-bustimes {
+/* Link on each UK and Ireland bus leg to the bustimes.org trip. */
+.timeline-bustimes,
+.option-bustimes {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -319,16 +320,23 @@
   text-underline-offset: 2px;
 }
 
-.timeline-bustimes:hover {
+.timeline-bustimes:hover,
+.option-bustimes:hover {
   color: var(--ink);
 }
 
-.timeline-bustimes:focus-visible {
+.timeline-bustimes:focus-visible,
+.option-bustimes:focus-visible {
   border-radius: 4px;
   outline: 2px solid var(--orange-ink);
   outline-offset: 2px;
 }
 
-.timeline-bustimes svg {
+.timeline-bustimes svg,
+.option-bustimes svg {
   flex: none;
+}
+
+.option-bustimes-row {
+  padding: 0 15px 13px;
 }

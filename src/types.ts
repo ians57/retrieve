@@ -62,6 +62,8 @@ export type TransitLeg = {
   displayName?: string | null;
   headsign?: string | null;
   agencyName?: string | null;
+  /** Transitous trip id, like 20261230_12:05_gb-... */
+  tripId?: string | null;
   tripTo?: { name?: string } | null;
   intermediateStops?: TransitPlace[] | null;
   realTime?: boolean;
