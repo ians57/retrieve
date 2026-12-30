@@ -36,6 +36,7 @@ type PlanContext = {
 
 const STORAGE_CAR = 'retrieve.car.v1';
 const STORAGE_PICKUP = 'retrieve.pickup.v1';
+const STORAGE_USE_PICKUP = 'retrieve.usePickup.v1';
 const STORAGE_CURRENCY = 'retrieve.currency.v1';
 
 const EXAMPLE_LANDING: Place = {
@@ -76,6 +77,15 @@ function loadSavedPickup(): Place | null {
   return loadSavedPlace(STORAGE_PICKUP);
 }
 
+function loadSavedUsePickup(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_USE_PICKUP) !== 'off';
+  } catch {
+    // Ignore unavailable storage.
+    return true;
+  }
+}
+
 function loadSavedCurrency(): Currency {
   try {
     const raw = window.localStorage.getItem(STORAGE_CURRENCY);
@@ -98,6 +108,7 @@ export default function App() {
   const [landing, setLanding] = useState<Place | null>(null);
   const [car, setCar] = useState<Place | null>(loadSavedCar);
   const [pickup, setPickup] = useState<Place | null>(loadSavedPickup);
+  const [usePickup, setUsePickup] = useState<boolean>(loadSavedUsePickup);
   const [currency, setCurrency] = useState<Currency>(loadSavedCurrency);
   const [departureMode, setDepartureMode] = useState<DepartureMode>('now');
   const [departureTime, setDepartureTime] = useState<string>(() => toLocalDateTimeInput(nextQuarterHour()));
@@ -145,11 +156,23 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem(STORAGE_USE_PICKUP, usePickup ? 'on' : 'off');
+    } catch {
+      // Storage is optional.
+    }
+  }, [usePickup]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(STORAGE_CURRENCY, currency);
     } catch {
       // Storage is optional.
     }
   }, [currency]);
+
+  // The alternative return location stays saved when its switch is off, but it
+  // is left out of the plan until the switch is on again.
+  const activePickup = usePickup ? pickup : null;
 
   const clearPlan = useCallback(() => {
     requestSeq.current += 1;
@@ -304,6 +327,12 @@ export default function App() {
 
   const handlePickupChange = (place: Place | null) => {
     setPickup(place);
+    if (place) setUsePickup(true);
+    clearPlan();
+  };
+
+  const handleUsePickupChange = (next: boolean) => {
+    setUsePickup(next);
     clearPlan();
   };
 
@@ -481,7 +510,7 @@ export default function App() {
         return;
       }
     }
-    void executePlan(landing, car, requestedAt, pickup);
+    void executePlan(landing, car, requestedAt, activePickup);
   };
 
   const handleSelect = useCallback((id: string) => {
@@ -578,9 +607,11 @@ export default function App() {
               landing={landing}
               car={car}
               pickup={pickup}
+              usePickup={usePickup}
               onLandingChange={handleLandingChange}
               onCarChange={handleCarChange}
               onPickupChange={handlePickupChange}
+              onUsePickupChange={handleUsePickupChange}
               departureMode={departureMode}
               onDepartureModeChange={handleDepartureModeChange}
               departureTime={departureTime}
@@ -646,7 +677,7 @@ export default function App() {
           <MapStage
             landing={landing}
             car={car}
-            pickup={pickup}
+            pickup={activePickup}
             option={selectedOption}
             onTryExample={handleTryExample}
             onMapPick={handleMapPick}
