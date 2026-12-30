@@ -15,7 +15,8 @@ import {
 import type { Currency, OsrmStep, Place, TransitItinerary, TransitLeg, TravelOption } from '../types';
 import { formatClock, formatDistance, formatDuration, formatMoney, formatPlaceCoords, pluralize } from '../lib/format';
 import { CURRENCY_OPTIONS } from '../lib/geo';
-import { bustimesSearchUrl, googleDirectionsUrl, googleTaxiSearchUrl } from '../lib/links';
+import { googleDirectionsUrl, googleTaxiSearchUrl } from '../lib/links';
+import { BustimesLink } from './BustimesLink';
 import {
   estimateTaxiFare,
   getBadgeText,
@@ -110,7 +111,6 @@ function TransitTimeline({ itinerary, pickup }: { itinerary: TransitItinerary; p
     const isWalk = leg.mode === 'WALK';
     const style = isWalk ? WALK_STYLE : getTransitStyle(leg.mode);
     const badge = isWalk ? null : getBadgeText(leg);
-    const bustimesUrl = isWalk ? null : bustimesSearchUrl(leg);
     rows.push(
       <li key={`leg-${index}-${leg.startTime}`} className={`timeline-step${isWalk ? ' is-walk' : ''}`}>
         <span
@@ -128,17 +128,7 @@ function TransitTimeline({ itinerary, pickup }: { itinerary: TransitItinerary; p
             </span>
           </div>
           <p className="timeline-detail">{isWalk ? walkLegDetail(leg) : transitLegDetail(leg)}</p>
-          {bustimesUrl ? (
-            <a
-              className="timeline-bustimes"
-              href={bustimesUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Track on bustimes.org
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          ) : null}
+          {!isWalk ? <BustimesLink leg={leg} /> : null}
         </div>
       </li>,
     );
