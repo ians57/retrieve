@@ -20,6 +20,8 @@ import type { Currency, MoreRoutesState, Place, PlanResult, TravelOption } from 
 import { formatClock, formatDistance, formatDuration, formatMoney, isSameLocalDay, pluralize, waitNote } from '../lib/format';
 import { estimateTaxiFare, getShortLineCode, modeNoun, transitGroup } from '../lib/plan';
 import { buildRouteReport } from '../lib/report';
+import { bustimesSearchUrl } from '../lib/links';
+import { BustimesLink } from './BustimesLink';
 import { OptionDetail } from './OptionDetail';
 
 type ResultsStatus = 'loading' | 'done' | 'error';
@@ -228,6 +230,10 @@ function OptionCard({
   const sub = optionSub(option, requestedAt, currency);
   const notes = optionNotes(option);
   const firstLeg = firstLegText(option);
+  const busLeg =
+    option.kind === 'transit'
+      ? (option.itinerary?.legs.find((leg) => leg.mode === 'BUS' && bustimesSearchUrl(leg)) ?? null)
+      : null;
   const expandLabel = option.kind === 'transit' ? 'Show steps' : option.kind === 'taxi' ? 'Show taxi details' : 'Show route';
   const ariaLabel = `${option.title}, ${formatDuration(option.durationSec)}, ${sub}${option.tag ? `. ${option.tag}` : ''}.${
     firstLeg ? ` First leg: ${firstLeg}.` : ''
@@ -313,6 +319,12 @@ function OptionCard({
           </span>
         ) : null}
       </button>
+
+      {!selected && busLeg ? (
+        <div className="option-bustimes-row">
+          <BustimesLink leg={busLeg} className="option-bustimes" />
+        </div>
+      ) : null}
 
       {selected ? (
         <OptionDetail
