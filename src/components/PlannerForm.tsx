@@ -77,7 +77,7 @@ export function PlannerForm({
         />
         <PlaceField
           id="pickup-field"
-          label="Lyn can pick me up at"
+          label="Alternative return location"
           tone="pickup"
           icon={<Flag size={17} strokeWidth={2.3} />}
           value={pickup}
